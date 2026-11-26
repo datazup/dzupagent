@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PiAdapter } from '../pi/pi-adapter.js'
@@ -188,8 +189,8 @@ let agentDir: string
 let sessionDir: string
 
 beforeEach(() => {
-  // The consuming gate may supply its own Storage-local fixture directory.
-  const root = process.env['DZUPAGENT_PI_TEST_ROOT'] ?? '/data/storage/datazup-runtime/ninel/tmp'
+  // The consuming gate may supply its own fixture directory; otherwise use the host temp directory.
+  const root = process.env['DZUPAGENT_PI_TEST_ROOT'] ?? tmpdir()
   mkdirSync(root, { recursive: true })
   fixture = mkdtempSync(join(root, 'pi-adapter-'))
   cwd = join(fixture, 'workspace')
@@ -537,7 +538,7 @@ describe('Pi cancellation and interaction ownership', () => {
     h.sdk.DefaultResourceLoader = class { async reload() { await reload.promise } }
     const controller = new AbortController()
     const result = collect(h.adapter.execute({ prompt: 'hi', signal: controller.signal }))
-    await until(() => h.sdk.SessionManager.create.mock !== undefined && vi.mocked(h.sdk.SessionManager.create).mock.calls.length === 1)
+    await until(() => vi.mocked(h.sdk.SessionManager.create).mock.calls.length === 1)
     controller.abort()
     expect(terminal(await result)).toMatchObject({ code: 'AGENT_ABORTED' })
     reload.resolve()

@@ -214,8 +214,8 @@ describe('Cline isolated worker', () => {
     vi.useFakeTimers()
     try {
       const { core } = coreFixture()
-      core.stop = vi.fn(() => new Promise(() => undefined))
-      core.dispose = vi.fn(() => new Promise(() => undefined))
+      core.stop = vi.fn(() => new Promise<void>(() => undefined))
+      core.dispose = vi.fn(() => new Promise<void>(() => undefined))
       const h = harness(core)
       h.receive(start)
       await flush()

@@ -247,7 +247,7 @@ describe('standalone Cline adapter', () => {
   it('cancellation wins while a successful result waits for process shutdown', async () => {
     const h = fixture((emit, b) => emit(complete(b)))
     let release!: () => void
-    h.shutdown.mockImplementation(() => new Promise<void>(resolve => { release = resolve }))
+    h.shutdown.mockImplementation(() => new Promise<undefined>(resolve => { release = () => resolve(undefined) }))
     const controller = new AbortController()
     const stream = new ClineAdapter(config, h.factory).execute({ prompt: 'test', signal: controller.signal })
     await stream.next()

@@ -48,7 +48,9 @@ function changeOp(r: ExecutionOfferRoutingRequest, id: string, changes: Partial<
   return { ...r, operations: r.operations.map(o => o.offerId === id ? { ...o, ...changes } : o) }
 }
 function unknown(unit: RoutingObservation['unit']): RoutingObservation {
-  const { value: _value, ...metadata } = m(0, unit)
+  const known = m(0, unit)
+  if (known.state !== 'known') throw new Error('m() returns a known observation')
+  const { value: _value, ...metadata } = known
   return { ...metadata, state: 'unknown', reason: 'no qualified sample', confidence: 0 }
 }
 function uncertainRequest(): ExecutionOfferRoutingRequest {
@@ -215,7 +217,7 @@ describe('operational routing on existing qualification and deterministic receip
     const r = request(), original = r.budgets['local-sol']!
     const expanded = { ...original, usageCeiling: { uncachedInputTokens: 1000, outputTokens: 100, cachedInputTokens: 50, cacheWriteTokens: 20, reasoningTokens: 30 },
       tariff: { ...original.tariff, baseRates: { ...original.tariff.baseRates, cachedInputMicrosPerToken: 1, cacheWriteMicrosPerToken: 1, reasoningMicrosPerToken: 1 } }, hardCeiling: { currency: 'USD', maxAmountMicros: 5000 } }
-    let larger = { ...r, budgets: { ...r.budgets, 'local-sol': expanded }, qualification: { ...r.qualification, task: { ...r.qualification.task, maximumCostMicros: 5000 }, offers: r.qualification.offers.map(o => ({ ...o, estimatedCostMicros: 2000 })) } }
+    let larger: ExecutionOfferRoutingRequest = { ...r, budgets: { ...r.budgets, 'local-sol': expanded }, qualification: { ...r.qualification, task: { ...r.qualification.task, maximumCostMicros: 5000 }, offers: r.qualification.offers.map(o => ({ ...o, estimatedCostMicros: 2000 })) } }
     const d = routeExecutionOffers(larger), p = ports(larger)
     await reserveExecutionOfferRouting(d, p)
     expect(p.reservation.reserve).toHaveBeenCalledWith(expect.objectContaining({ allocations: [expect.objectContaining({ offerId: 'local-sol', tokens: 1200 })] }))
