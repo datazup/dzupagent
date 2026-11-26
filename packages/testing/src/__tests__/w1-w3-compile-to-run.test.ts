@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFlowCompiler } from "@dzupagent/flow-compiler";
+import { InMemoryDurableNodeLedger } from "@dzupagent/core";
 import type { PipelineDefinition, ToolNode } from "@dzupagent/core/pipeline";
 import {
   BUILT_IN_FRAGMENT_REGISTRY,
@@ -784,11 +785,15 @@ steps:
       },
     );
     const checkpointStore = new InMemoryPipelineCheckpointStore();
+    // The exactly-once-required node needs a durable node ledger: without one
+    // the runtime's preflight refuses to run it.
+    const nodeLedger = new InMemoryDurableNodeLedger();
 
     const runtime = new PipelineRuntime({
       definition,
       nodeExecutor: fallbackExecutor,
       checkpointStore,
+      nodeLedger,
       runtimeToolHandlers: {
         "dzup.runtime.validate": validateHandler,
       },
