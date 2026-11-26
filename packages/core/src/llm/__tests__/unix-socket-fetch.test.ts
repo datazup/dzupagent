@@ -128,7 +128,7 @@ describe('createUnixSocketFetch', () => {
   })
 
   it('carries the OpenAI images provider to a metering proxy on the socket', async () => {
-    let seen: { url?: string; auth?: string; body?: unknown } = {}
+    let seen: { url?: string | undefined; auth?: string | undefined; body?: unknown } = {}
     const { socketPath } = await serve(async (req, res) => {
       seen = { url: req.url, auth: req.headers.authorization, body: JSON.parse(await readAll(req)) }
       res.writeHead(200, { 'content-type': 'application/json' })
