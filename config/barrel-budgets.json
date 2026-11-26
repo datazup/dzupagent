@@ -476,6 +476,214 @@
       "reason": "RF-03 / DZUPAGENT-ARCH-H-09 (audit full-dzupagent-2026-10-14): re-pin 990 -> 1075 at the measured value after the audit-implementation branch merged onto main d8ee010d (AUDIT-REMOTE-CONTINUE-20261016-R1); the shrink target is unchanged. operator-authorized 2026-10-16 (AMENDMENT-2 s.4).",
       "approvedBy": "Ninel Hodzic",
       "date": "2026-10-16"
+    },
+    {
+      "key": "@dzupagent/core/rootDebtPin/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/index.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/orchestration/topology/topology-executor.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/self-correction/learning-dashboard.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/self-correction/performance-optimizer.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/memory/rootDebtPin/maxRootIndexLines",
+      "from": 668,
+      "to": 693,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/memory/fileLineDebtPins/src/index.ts/maxLines",
+      "from": 668,
+      "to": 693,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/memory/fileLineDebtPins/src/observational-memory.ts/maxLines",
+      "from": 1075,
+      "to": 1727,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/context/fileLineDebtPins/src/message-manager.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/maxRootBarrelExplicitExports",
+      "from": 657,
+      "to": 683,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/rootDebtPin/maxRootIndexLines",
+      "from": 1003,
+      "to": 1047,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/integration/run-agent-execution.ts/maxLines",
+      "from": 759,
+      "to": 785,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/index.ts/maxLines",
+      "from": 1003,
+      "to": 1047,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/codex/codex-app-server-client.ts/maxLines",
+      "from": 503,
+      "to": 509,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/codex/codex-cli-adapter.ts/maxLines",
+      "from": 518,
+      "to": 612,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/maxRootBarrelExplicitExports",
+      "from": 213,
+      "to": 247,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/maxRootBarrelSourceCount",
+      "from": 14,
+      "to": 16,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/rootDebtPin/maxRootIndexLines",
+      "from": 172,
+      "to": 201,
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record raises the measured size, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/fileLineDebtPins/src/agent-review.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/fileLineDebtPins/src/rag.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/execution-contracts/fileLineDebtPins/src/agent-execution-harness.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/execution-contracts/rootDebtPin/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/dialogue-core-replay/fileLineDebtPins/src/continuation-conformance-validation.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/flow-dsl/fileLineDebtPins/src/normalize-nodes-action.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/flow-dsl/fileLineDebtPins/src/primitives/built-ins-v2.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/flow-dsl/fileLineDebtPins/src/primitives/composite-expansion.ts/reviewBy",
+      "from": "2026-11-16",
+      "to": "2026-12-31",
+      "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-26"
     }
   ],
   "packages": {
@@ -488,7 +696,7 @@
         "maxRootBarrelExplicitExports": 942,
         "sourceSha256": "cf4020140c8a05eafdeba57502bd8416ddaf601a506acb394e2d60bf41fa2412",
         "sourceCommit": "9e8bc587920760f208ee4c8a035b7bd60040a355",
-        "reviewBy": "2026-11-16",
+        "reviewBy": "2026-12-31",
         "rationale": "Freeze the consolidated handled-error compatibility export with zero slack while future contracts remain subpath-only.",
         "maxRootIndexLines": 1336,
         "shrinkTargets": {
@@ -579,7 +787,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "7e93c6f6dafd7c918a097aefd2b83d71f67c834b04f26e94bed12bb93c04e58e",
           "sourceCommit": "0b3886381df70b9649499410f94ef4bc3535ece6",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "ARCH27-T-08 re-pin 2026-08-28: root barrel SHRANK 753->709 when the drifted pipeline sections were replaced by a single verbatim re-export of ./pipeline/index.ts. rootDebtPin removed entirely (709 <= the 732 budget). File remains over the 500-LOC ceiling; shrinkTarget unchanged."
         },
         "src/orchestration/delegating-supervisor.ts": {
@@ -603,7 +811,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "67e0b3a31f6a3f17965bfe7cfb53dc686e83d968466a07a362594e8ffd8a4eb8",
           "sourceCommit": "1162b6dc1232f7dd35a8f42cf1965501ff02e9d5",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 560 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/pipeline/loop-executor/for-each-loop.ts": {
@@ -619,7 +827,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "b3e964d7c53a771a4db876a40035a2c52fda5a927f2f57ee8d06b58aba30fac2",
           "sourceCommit": "b410c6645397372aa0bb7dd3fd0e043051845e02",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 587 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/self-correction/performance-optimizer.ts": {
@@ -627,7 +835,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "fef588d979dc5297bacae4db76128f6de5c9a9f07f60a7098db3e63230433914",
           "sourceCommit": "81bc5cc4062b5f75c13a735ba33467dd57105280",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 508 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/pipeline/loop-executor/predicate-loop-economics.ts": {
@@ -747,27 +955,27 @@
     "@dzupagent/memory": {
       "maxRootIndexLines": 643,
       "rootDebtPin": {
-        "maxRootIndexLines": 668,
-        "sourceSha256": "5569550fddcf99637198480a662fb7ff1b279aa6f7213b7ad4efb05ae2dfeaf5",
-        "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+        "maxRootIndexLines": 693,
+        "sourceSha256": "f51db263285103f096218490c904e39adae0ca5b04edc6c68e924e3ad1193be3",
+        "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
         "reviewBy": "2026-12-16",
         "rationale": "Freeze the already-shipped memory compatibility barrel while its subpath migration is reviewed. +2 lines re-pinned to export MemoryDegradationReason, which already types the public MemoryOperationDegradation.reason and ExtractionFailure.reason but was unnameable by consumers. The reviewBy deadline is deliberately NOT extended: the subpath decision is still due on the original date. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (maxRootIndexLines 667 -> 668; reviewBy 2026-09-09 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500,
       "fileLineDebtPins": {
         "src/index.ts": {
-          "maxLines": 668,
+          "maxLines": 693,
           "shrinkTarget": 500,
-          "sourceSha256": "5569550fddcf99637198480a662fb7ff1b279aa6f7213b7ad4efb05ae2dfeaf5",
-          "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+          "sourceSha256": "f51db263285103f096218490c904e39adae0ca5b04edc6c68e924e3ad1193be3",
+          "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
           "reviewBy": "2026-12-16",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 667 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. The +2 over the original 665 re-pins the forgotten MemoryDegradationReason export (see rootDebtPin). 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 668 LOC (was 667; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/observational-memory.ts": {
-          "maxLines": 1075,
+          "maxLines": 1727,
           "shrinkTarget": 500,
-          "sourceSha256": "b49092c2885105ff057a7f799f6ac87e17d37be371a25b79d8cec603d7cffdf0",
-          "sourceCommit": "bf94ee3c31308284a740ed76eb93c87d61517aef",
+          "sourceSha256": "2c9bd227c80c49ca6e38974ce4f6289ff8396f8761f62f65185da7ba3194594f",
+          "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
           "reviewBy": "2026-12-16",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 990 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1073 LOC (was 990; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4). 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1075 LOC (was 1073; reviewBy 2026-12-16 -> 2026-12-16) after the audit-impl branch merged onto main d8ee010d (AUDIT-REMOTE-CONTINUE-20261016-R1), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         }
@@ -782,7 +990,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "9497f5a95a00818627409618fe594fa6042572c8195110b00f644082719c18f5",
           "sourceCommit": "d75ac5497c1cd94383fc618ce47af7ee63f8db95",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 641 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. Re-pin DOWN 640->608 (2026-10-15 QF-76 / DZUPAGENT-AGENT-M-50): token-counter selection and estimation extracted to message-token-estimate.ts while the default became model-aware."
         }
       }
@@ -800,31 +1008,31 @@
       "maxFileLines": 500
     },
     "@dzupagent/agent-adapters": {
-      "maxRootBarrelExplicitExports": 657,
+      "maxRootBarrelExplicitExports": 683,
       "maxRootBarrelStarExports": 1,
       "maxRootIndexLines": 870,
       "rootDebtPin": {
-        "maxRootIndexLines": 1003,
-        "sourceSha256": "2c5ac6e31c16500f6b464b3d69e5c125509c0e2d9996100c5a5b096c85ab5ee4",
-        "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+        "maxRootIndexLines": 1047,
+        "sourceSha256": "eb3668f99c955abcbfbb91cafd70a455fba75239751407ff838bb486523bb21e",
+        "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
         "reviewBy": "2026-12-16",
         "rationale": "2026-08-30 workspace closure: freeze the already-integrated 22-subpath Agent Adapters compatibility barrel at exactly 984 lines, 128 sources, 642 explicit exports, and one star export. The lower 870-line architecture target remains enforced; future APIs stay subpath-first. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (maxRootIndexLines 984 -> 1003; reviewBy 2026-09-30 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500,
       "fileLineDebtPins": {
         "src/integration/run-agent-execution.ts": {
-          "maxLines": 759,
+          "maxLines": 785,
           "shrinkTarget": 500,
-          "sourceSha256": "71a150f792b7ffe96c04aa15398f678f1351f92cee779b9f78c683de550df8ad",
-          "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+          "sourceSha256": "22d222f9598ba6a5e528abb2548bb786c8fe2246ea48592a6b159149801d3012",
+          "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
           "reviewBy": "2026-12-16",
           "rationale": "RF-03: module was over the ceiling with no pin, so the gate was red. Frozen at its current 615 bytes-bound LOC pending extraction down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 759 LOC (was 615; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/index.ts": {
-          "maxLines": 1003,
+          "maxLines": 1047,
           "shrinkTarget": 500,
-          "sourceSha256": "2c5ac6e31c16500f6b464b3d69e5c125509c0e2d9996100c5a5b096c85ab5ee4",
-          "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+          "sourceSha256": "eb3668f99c955abcbfbb91cafd70a455fba75239751407ff838bb486523bb21e",
+          "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
           "reviewBy": "2026-12-16",
           "rationale": "2026-08-30 workspace closure: bind the current pure re-export barrel at exactly 984 lines with zero slack. The 500-line shrink target remains unchanged, and any later byte or line growth fails closed. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1003 LOC (was 984; reviewBy 2026-09-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
@@ -869,18 +1077,18 @@
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 528 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/codex/codex-app-server-client.ts": {
-          "maxLines": 503,
+          "maxLines": 509,
           "shrinkTarget": 500,
-          "sourceSha256": "b0506b52576cd2ec3ceac3cd932862acbad2212dc7afa780e5dcae3e0b7f900c",
-          "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
+          "sourceSha256": "0592801b5779402c1197320a047a9dd9ac07a33d8e0dcb362afc0b3abc6e06c8",
+          "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
           "reviewBy": "2026-11-30",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 503 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/codex/codex-cli-adapter.ts": {
-          "maxLines": 518,
+          "maxLines": 612,
           "shrinkTarget": 500,
-          "sourceSha256": "05351afb62d7c6ec85502b4051a0b7385fa4654176a8f60bf376e799811564c5",
-          "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
+          "sourceSha256": "ad6744aa8539559da5dd3588938e1e4eb504761f4c325b6ea545d83c60d161ea",
+          "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
           "reviewBy": "2026-11-30",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 518 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
@@ -927,14 +1135,14 @@
       "maxFileLines": 500
     },
     "@dzupagent/runtime-contracts": {
-      "maxRootBarrelExplicitExports": 213,
+      "maxRootBarrelExplicitExports": 247,
       "maxRootBarrelStarExports": 0,
-      "maxRootBarrelSourceCount": 14,
+      "maxRootBarrelSourceCount": 16,
       "maxRootIndexLines": 115,
       "rootDebtPin": {
-        "maxRootIndexLines": 172,
-        "sourceSha256": "6d3874ea73505a1ace1d1ed79b9beafcc5b4078afbebc6fb2d494375b1c319ad",
-        "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+        "maxRootIndexLines": 201,
+        "sourceSha256": "ed73163c61b32024af0e59f7fb1de6c82a76ecc5aa4c77ab8112024cced7ad89",
+        "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
         "reviewBy": "2026-12-16",
         "rationale": "2026-08-30 workspace closure: freeze the already-integrated neutral runtime-contract compatibility root at exactly 172 lines, 14 sources, 137 explicit exports, and seven star exports. The lower 115-line target remains enforced. Renewal pending approver signature (RF-03 / DZUPAGENT-ARCH-H-09): bytes and line count unchanged since the pin; reviewBy not extended. Re-bound 2026-10-15 (RF-06 / DZUPAGENT-ARCH-H-11): the seven export-star lines became seven explicit re-export lines with the identical export-name set; line count unchanged at 172, star exports capped at 0 and explicit exports at 213. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (bytes only; reviewBy 2026-09-30 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4).",
         "shrinkTargets": {
@@ -948,7 +1156,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "dff8ef2da72b1667900011456e3e8991199abb2a9a71a08f8e02f0177a317b30",
           "sourceCommit": "1a4c322ea3914feb33b4ac8e90fb67a3c720624e",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 729 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/rag.ts": {
@@ -956,7 +1164,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "8ee71f0b0c629f82acfaca58166cf09cdf543970624e9699dbea10aa19692899",
           "sourceCommit": "20213e9af24b305f067ae9284d5de7eb386e2f96",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 605 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/loop-economics-evidence-v2/inventory.ts": {
@@ -988,7 +1196,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "27a15965cce4799fb09a23bc9359a5d1ddf9cf9b1bf84f0d28f2931792e7232a",
           "sourceCommit": "5e642387f8409a35a75c77ced5e1f76c6f2983da",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: module was over the ceiling with no pin, so the gate was red. Frozen at its current 518 bytes-bound LOC pending extraction down to the 500-LOC target."
         }
       },
@@ -999,7 +1207,7 @@
         },
         "sourceSha256": "67c21b5b775ed22ad21b611adb23d2947cf4bb97df8e9502c78d8e3fbe679a65",
         "sourceCommit": "31e9445b07c1c4126a79023aa903430b6039424b",
-        "reviewBy": "2026-11-16",
+        "reviewBy": "2026-12-31",
         "rationale": "RF-03: root barrel measured above its frozen target. Bytes-bound pin only \u2014 the target budget is unchanged and recorded in shrinkTargets."
       }
     },
@@ -1043,7 +1251,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "2f87459542ab09a2a6f8dd1a5062be6e4bf372d8c459454eecab5d1be33f8ac0",
           "sourceCommit": "0dbec815fc6c0afc82c93774068628a5c6e7942c",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 778 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         }
       }
@@ -1151,7 +1359,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "8a64787bd53271cf40984773de7827823695405baf13253fdeeab2addfd49b3a",
           "sourceCommit": "c9ea639cdc3547c7e26fe01ac62b8a31297248fc",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: module was over the ceiling with no pin, so the gate was red. Frozen at its current 577 bytes-bound LOC pending extraction down to the 500-LOC target."
         },
         "src/dsl-source-map-projection.ts": {
@@ -1167,7 +1375,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "62c4d4f391f05c5e54f06b89db7d275b1b30de748af1ca5414156229bd6f148b",
           "sourceCommit": "aefb52a05e2e1d985256e67d9cca82ec7065754c",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 513 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/primitives/composite-expansion.ts": {
@@ -1175,7 +1383,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "bb1a8718a750dacbfde88365edabd90e7658e4125318be47d96dac0551a4ccf2",
           "sourceCommit": "389c3b39a1893b62185145ffa304a9a9b807f791",
-          "reviewBy": "2026-11-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at 507 bytes-bound LOC (ARCH27-T-13 canonical child-field derivation shrank it from 508); any edit fails closed until it is extracted down to the 500-LOC target."
         },
         "src/v2-authoring/migration.ts": {
