@@ -346,6 +346,7 @@
         { "match": "exact", "pattern": "./error-log.js" },
         { "match": "exact", "pattern": "./operation-outcome.js" },
         { "match": "exact", "pattern": "./observation-candidate-store.js" },
+        { "match": "exact", "pattern": "./observation-buffer-store.js" },
         { "match": "prefix", "pattern": "./shared/" },
         { "match": "prefix", "pattern": "./graph/" }
       ],
