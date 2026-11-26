@@ -598,7 +598,8 @@ describe('MC-07a retrieval economy evaluation (MemoryService put/search, k=5)', 
     }
     // Unanswerable: no corpus record of the queried tenant is gold for it by
     // construction; the "only in the other tenant" ones have a foreign match.
-    expect(UNANSWERABLE.every(q => q.gold.length === 0)).toBe(true)
+    expect(UNANSWERABLE.length).toBeGreaterThan(0)
+    expect(UNANSWERABLE.filter(q => q.gold.length === 0)).toHaveLength(UNANSWERABLE.length)
   })
 
   describe('1. harness integrity', () => {
