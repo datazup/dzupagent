@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Task, TaskState, taskStateToJSON } from "@a2a-js/sdk";
 import type { AgentCard, CancelTaskRequest, GetTaskRequest, SendMessageRequest } from "@a2a-js/sdk";
@@ -15,6 +14,7 @@ import {
 import type { AgentExecutor, ExecutionEventBus, ServerCallContext, TaskStore } from "@a2a-js/sdk/server";
 import type { Context } from "hono";
 import { logRouteError } from "../../routes/route-error.js";
+import { cancelScope, isCancelInFlight, withCancelKeyInFlight } from "./cancel-scope.js";
 import { dzupOwnerResolver } from "./identity.js";
 import type { A2AV1Recovery, OperationRow } from "./operation-store.js";
 import { CANCEL_REFUSED_TEXT, OperationRefusedError, RECOVERY_REQUIRED_TEXT, cancelGuardRefuses, isDispatchOutstanding, shouldProjectRecovery } from "./recovery-port.js";
@@ -218,20 +218,6 @@ function logFixedAndSanitize(context: ServerCallContext | undefined, label: stri
   }
 }
 
-/**
- * Explicit scope of a cancel in flight (AsyncLocalStorage). Chosen over a flag threaded through the calls because the SDK owns frames
- * between our entry point and our wrappers (DefaultRequestHandler.cancelTask calls our sanitized task store and executor wrapper), and a
- * flag cannot be passed through them; the store follows the async chain of this one cancel call and nothing else, so concurrent requests
- * and every non-cancel path keep the generic logging byte for byte.
- */
-const cancelScope = new AsyncLocalStorage<true>();
-
-/**
- * Cancels in flight, by task. The SDK's own event loop for a live task runs in the async chain of the original sendMessage, not of the cancel
- * call, and loads and saves the task while the cancel is in flight; the async scope cannot reach it, so the task-store wrappers also consult
- * this registry (tenant, owner and task id from the context and the task the SDK passes them).
- */
-const cancelsInFlight = new Map<string, number>();
 function cancelKey(context: ServerCallContext, taskId: string): string {
   return JSON.stringify([context.tenant, dzupOwnerResolver(context), taskId]);
 }
@@ -239,7 +225,7 @@ function cancelScoped(context: ServerCallContext | undefined, taskId: string | u
   if (cancelScope.getStore() === true) return true;
   if (!context || taskId === undefined) return false;
   try {
-    return cancelsInFlight.has(cancelKey(context, taskId));
+    return isCancelInFlight(cancelKey(context, taskId));
   } catch {
     return false;
   }
@@ -248,19 +234,10 @@ async function withCancelInFlight<T>(context: ServerCallContext, taskId: string,
   let key: string | undefined;
   try {
     key = cancelKey(context, taskId);
-    cancelsInFlight.set(key, (cancelsInFlight.get(key) ?? 0) + 1);
   } catch {
     key = undefined;
   }
-  try {
-    return await run();
-  } finally {
-    if (key !== undefined) {
-      const left = (cancelsInFlight.get(key) ?? 1) - 1;
-      if (left <= 0) cancelsInFlight.delete(key);
-      else cancelsInFlight.set(key, left);
-    }
-  }
+  return withCancelKeyInFlight(key, run);
 }
 
 /** Inside a cancel (its async scope, or a store call for a task with a cancel in flight): fixed record only. Outside: unchanged. */
