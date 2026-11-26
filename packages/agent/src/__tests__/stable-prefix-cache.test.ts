@@ -250,9 +250,13 @@ describe('MC-04b case b: payload shape and envelope codec', () => {
       expect(system).toHaveLength(3)
       expect(system[0]!.text).toBe(INSTRUCTIONS)
       expect(system[0]!['cache_control']).toEqual({ type: 'ephemeral' })
-      expect(system.slice(1).every((b) => !('cache_control' in b))).toBe(true)
+      const tail = system.slice(1)
+      expect(tail.length, cacheStrategy).toBeGreaterThan(0)
+      expect(tail.filter((b) => !('cache_control' in b)), cacheStrategy).toHaveLength(tail.length)
       for (const block of system) {
-        expect(Object.keys(block).every((k) => ['type', 'text', 'cache_control'].includes(k))).toBe(true)
+        const keys = Object.keys(block)
+        expect(keys.length).toBeGreaterThan(0)
+        expect(keys.filter((k) => ['type', 'text', 'cache_control'].includes(k))).toHaveLength(keys.length)
       }
       const total = JSON.stringify(payload).split('"cache_control"').length - 1
       expect(total, cacheStrategy).toBeLessThanOrEqual(4)
@@ -270,7 +274,8 @@ describe('MC-04b case b: payload shape and envelope codec', () => {
       expect(joined(out), label).toBe(legacyWrite(input.join(''), s))
       const system = convert(applyCacheBreakpoints([new SystemMessage({ content: out }), new HumanMessage('x')]))
         .system as Block[]
-      expect(system.every((b) => b.text.length > 0), label).toBe(true)
+      expect(system.length, label).toBeGreaterThan(0)
+      expect(system.filter((b) => b.text.length > 0), label).toHaveLength(system.length)
       expect(system[0]).toEqual({ type: 'text', text: 'I', cache_control: { type: 'ephemeral' } })
     }
   })
