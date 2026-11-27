@@ -1,5 +1,5 @@
 import type { OwnerResolver, User } from "@a2a-js/sdk/server";
-import type { A2ACallerScope } from "../../routes/a2a/helpers.js";
+import type { A2ACallerScope } from "./caller-scope.js";
 
 /** Constructed only after getCallerScope has resolved the authenticated key. */
 export class VerifiedA2AUser implements User {

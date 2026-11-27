@@ -11,6 +11,9 @@ import type { RateLimiterConfig } from "../../middleware/rate-limiter.js";
 import type { AppEnv } from "../../types.js";
 
 import type { A2AV1Handler } from "../../a2a/v1/request-handler.js";
+import type { A2ACallerScope } from "../../a2a/v1/caller-scope.js";
+
+export type { A2ACallerScope } from "../../a2a/v1/caller-scope.js";
 
 export interface A2ARoutesConfig {
   v1?: A2AV1Handler;
@@ -45,17 +48,6 @@ export const A2A_METHODS = new Set([
 // ---------------------------------------------------------------------------
 // RF-SEC-05: caller scope helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Authenticated caller scope extracted from the Hono context. When the auth
- * middleware is disabled (`apiKey` absent), both fields are `undefined` and
- * route handlers MUST treat the request as un-scoped — preserving the legacy
- * single-tenant default.
- */
-export interface A2ACallerScope {
-  ownerId: string | undefined;
-  tenantId: string | undefined;
-}
 
 /**
  * Pull the caller scope out of the Hono context. Mirrors the pattern in
