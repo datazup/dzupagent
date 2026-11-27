@@ -384,6 +384,33 @@ describe('toStructuredOutputJsonSchema', () => {
     })
   })
 
+  it('spells primitive type unions as anyOf branches and leaves data keywords untouched', () => {
+    const schema = z.object({
+      value: z.union([z.string(), z.number()]).nullable(),
+      meta: z.unknown().default({ type: ['kept', 'as-data'] }),
+      default: z.boolean().nullable(),
+    })
+
+    const jsonSchema = toStructuredOutputJsonSchema(schema)
+    const properties = jsonSchema['properties'] as Record<string, Record<string, unknown>>
+
+    expect(properties['value']).toEqual({
+      anyOf: [
+        { type: 'string' },
+        { type: 'number' },
+        { type: 'null' },
+      ],
+    })
+    expect(properties['meta']).toEqual({ default: { type: ['kept', 'as-data'] } })
+    // A property named like a data keyword is still a subschema.
+    expect(properties['default']).toEqual({
+      anyOf: [
+        { type: 'boolean' },
+        { type: 'null' },
+      ],
+    })
+  })
+
   it('applies the OpenAI-safe conversion before generating provider schema', () => {
     const schema = z.object({
       title: z.string().min(1).max(100),
@@ -921,11 +948,11 @@ describe('Anthropic structured-output contract', () => {
               additionalProperties: false,
               required: ['notes', 'owner'],
               properties: {
+                // ChatAnthropic converts the Zod schema itself (no canonicalization).
+                // zod >= 4.6.6 spells a nullable primitive as a `type` array; it is
+                // the same schema as `anyOf: [{ type: 'string' }, { type: 'null' }]`.
                 notes: {
-                  anyOf: [
-                    { type: 'string' },
-                    { type: 'null' },
-                  ],
+                  type: ['string', 'null'],
                 },
                 owner: {
                   type: 'object',

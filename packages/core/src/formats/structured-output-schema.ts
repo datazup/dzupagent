@@ -169,25 +169,86 @@ function stripZodConstraints(node: z.ZodType): z.ZodType {
   return node
 }
 
-function canonicalizeJsonSchema(value: unknown): unknown {
+/**
+ * Keywords whose values are instance data, not subschemas. Their contents are
+ * key-sorted like the rest of the schema but never rewritten as schema nodes.
+ */
+const JSON_SCHEMA_DATA_KEYWORDS = new Set(['const', 'default', 'enum', 'examples'])
+
+/**
+ * Keywords whose values map arbitrary names to subschemas. The names are not
+ * keywords (a property may be called `default` or `type`); only the values are
+ * schema nodes.
+ */
+const JSON_SCHEMA_MAP_KEYWORDS = new Set([
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'patternProperties',
+  'properties',
+])
+
+type JsonSchemaPosition = 'schema' | 'map' | 'data'
+
+function canonicalizeJsonSchema(value: unknown, position: JsonSchemaPosition = 'schema'): unknown {
   if (Array.isArray(value)) {
-    return value.map((entry) => canonicalizeJsonSchema(entry))
+    return value.map((entry) => canonicalizeJsonSchema(entry, position === 'data' ? 'data' : 'schema'))
   }
 
   if (!value || typeof value !== 'object') {
     return value
   }
 
-  const obj = value as Record<string, unknown>
+  const obj = position === 'schema'
+    ? expandTypeUnion(value as Record<string, unknown>)
+    : value as Record<string, unknown>
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(obj).sort()) {
     if (key === '$schema') continue
-    const normalized = canonicalizeJsonSchema(obj[key])
+    const normalized = canonicalizeJsonSchema(obj[key], childPosition(position, key))
     if (normalized !== undefined) {
       result[key] = normalized
     }
   }
   return result
+}
+
+function childPosition(parent: JsonSchemaPosition, key: string): JsonSchemaPosition {
+  if (parent === 'data') return 'data'
+  if (parent === 'map') return 'schema'
+  if (JSON_SCHEMA_DATA_KEYWORDS.has(key)) return 'data'
+  if (JSON_SCHEMA_MAP_KEYWORDS.has(key)) return 'map'
+  return 'schema'
+}
+
+/**
+ * Spell a multi-member `type` array as an `anyOf` of single-type branches.
+ *
+ * zod 4.6.6 and later compact `anyOf: [{ type: 'string' }, { type: 'null' }]`
+ * (the output of `.nullable()` on a primitive, or a union of primitives) into
+ * `type: ['string', 'null']`. Both spellings accept exactly the same instances;
+ * the canonical form keeps the `anyOf` branches so schema hashes stay stable
+ * across zod versions and providers whose schema dialect only allows a single
+ * `type` string (Gemini `responseSchema`) keep receiving the shape they accept.
+ * Sibling keywords stay on the node, where they applied before the compaction.
+ */
+function expandTypeUnion(node: Record<string, unknown>): Record<string, unknown> {
+  const type = node['type']
+  if (
+    !Array.isArray(type)
+    || type.length < 2
+    || !type.every((member) => typeof member === 'string')
+    || node['anyOf'] !== undefined
+  ) {
+    return node
+  }
+
+  const expanded: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(node)) {
+    if (key !== 'type') expanded[key] = entry
+  }
+  expanded['anyOf'] = (type as string[]).map((member) => ({ type: member }))
+  return expanded
 }
 
 function toStructuredOutputErrorSchemaRef(
