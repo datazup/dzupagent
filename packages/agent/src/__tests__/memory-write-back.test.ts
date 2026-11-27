@@ -32,10 +32,15 @@ class FakeStore {
     return value ? { value } : null
   }
 
-  async search(ns: string[]): Promise<Array<{ key: string; value: Record<string, unknown> }>> {
+  // Like a real `BaseStore.search`, each item carries its own `namespace`: the
+  // MC-05b segment-exact read (`namespaceEquals`) fails closed and drops items
+  // without one.
+  async search(
+    ns: string[],
+  ): Promise<Array<{ namespace: string[]; key: string; value: Record<string, unknown> }>> {
     const bucket = this.data.get(this.nsKey(ns))
     if (!bucket) return []
-    return [...bucket.entries()].map(([key, value]) => ({ key, value }))
+    return [...bucket.entries()].map(([key, value]) => ({ namespace: [...ns], key, value }))
   }
 }
 

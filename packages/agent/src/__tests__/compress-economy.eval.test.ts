@@ -637,9 +637,11 @@ describe('MC-04a compression economy on fixed transcripts', () => {
     describe(`transcript ${fixture.name}`, () => {
       let run: Run
 
+      // Each scenario runs real tiktoken counts over every round; under the full
+      // agent coverage suite the long-chat run exceeds vitest's 10 s hook default.
       beforeAll(async () => {
         run = await runScenario(fixture)
-      })
+      }, 15_000)
 
       it('drives the manager to critical pressure before every call', () => {
         for (const step of run.steps) {
