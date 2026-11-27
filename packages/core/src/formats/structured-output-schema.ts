@@ -170,10 +170,30 @@ function stripZodConstraints(node: z.ZodType): z.ZodType {
 }
 
 /**
- * Keywords whose values are instance data, not subschemas. Their contents are
- * key-sorted like the rest of the schema but never rewritten as schema nodes.
+ * Keywords whose value is itself a schema, or an array of schemas. Everything
+ * not listed here or in {@link JSON_SCHEMA_MAP_KEYWORDS} (instance data such as
+ * `const`, `default`, `enum`, `examples`, name lists such as `required` and
+ * `dependentRequired`, and any extension annotation) is data: it is key-sorted
+ * like the rest of the schema but never rewritten as a schema node.
  */
-const JSON_SCHEMA_DATA_KEYWORDS = new Set(['const', 'default', 'enum', 'examples'])
+const JSON_SCHEMA_SUBSCHEMA_KEYWORDS = new Set([
+  'additionalItems',
+  'additionalProperties',
+  'allOf',
+  'anyOf',
+  'contains',
+  'contentSchema',
+  'else',
+  'if',
+  'items',
+  'not',
+  'oneOf',
+  'prefixItems',
+  'propertyNames',
+  'then',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+])
 
 /**
  * Keywords whose values map arbitrary names to subschemas. The names are not
@@ -183,6 +203,7 @@ const JSON_SCHEMA_DATA_KEYWORDS = new Set(['const', 'default', 'enum', 'examples
 const JSON_SCHEMA_MAP_KEYWORDS = new Set([
   '$defs',
   'definitions',
+  'dependencies',
   'dependentSchemas',
   'patternProperties',
   'properties',
@@ -216,9 +237,9 @@ function canonicalizeJsonSchema(value: unknown, position: JsonSchemaPosition = '
 function childPosition(parent: JsonSchemaPosition, key: string): JsonSchemaPosition {
   if (parent === 'data') return 'data'
   if (parent === 'map') return 'schema'
-  if (JSON_SCHEMA_DATA_KEYWORDS.has(key)) return 'data'
   if (JSON_SCHEMA_MAP_KEYWORDS.has(key)) return 'map'
-  return 'schema'
+  if (JSON_SCHEMA_SUBSCHEMA_KEYWORDS.has(key)) return 'schema'
+  return 'data'
 }
 
 /**

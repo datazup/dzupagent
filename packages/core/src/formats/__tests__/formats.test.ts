@@ -411,6 +411,20 @@ describe('toStructuredOutputJsonSchema', () => {
     })
   })
 
+  it('does not rewrite the values of keywords that are not subschema positions', () => {
+    const schema = z.object({ value: z.string().nullable() }).meta({
+      dependentRequired: { type: ['foo', 'bar'] },
+      'x-annotation': { type: ['kept', 'as-data'] },
+    })
+
+    const jsonSchema = toStructuredOutputJsonSchema(schema)
+
+    expect(jsonSchema['dependentRequired']).toEqual({ type: ['foo', 'bar'] })
+    expect(jsonSchema['x-annotation']).toEqual({ type: ['kept', 'as-data'] })
+    const properties = jsonSchema['properties'] as Record<string, Record<string, unknown>>
+    expect(properties['value']).toEqual({ anyOf: [{ type: 'string' }, { type: 'null' }] })
+  })
+
   it('applies the OpenAI-safe conversion before generating provider schema', () => {
     const schema = z.object({
       title: z.string().min(1).max(100),
