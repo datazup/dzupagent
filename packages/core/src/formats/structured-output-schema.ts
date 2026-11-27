@@ -225,7 +225,9 @@ function canonicalizeJsonSchema(value: unknown, position: JsonSchemaPosition = '
     : value as Record<string, unknown>
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(obj).sort()) {
-    if (key === '$schema') continue
+    // The `$schema` keyword is dropped from schema nodes only; a property named
+    // `$schema` and instance data that contains the key are preserved.
+    if (position === 'schema' && key === '$schema') continue
     const normalized = canonicalizeJsonSchema(obj[key], childPosition(position, key))
     if (normalized !== undefined) {
       result[key] = normalized

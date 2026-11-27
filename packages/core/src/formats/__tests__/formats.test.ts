@@ -425,6 +425,20 @@ describe('toStructuredOutputJsonSchema', () => {
     expect(properties['value']).toEqual({ anyOf: [{ type: 'string' }, { type: 'null' }] })
   })
 
+  it('drops the $schema keyword only from schema nodes, not from names or instance data', () => {
+    const schema = z.object({
+      $schema: z.string(),
+      meta: z.unknown().default({ $schema: 'payload' }),
+    })
+
+    const jsonSchema = toStructuredOutputJsonSchema(schema)
+    const properties = jsonSchema['properties'] as Record<string, Record<string, unknown>>
+
+    expect(jsonSchema).not.toHaveProperty('$schema')
+    expect(properties['$schema']).toEqual({ type: 'string' })
+    expect(properties['meta']).toEqual({ default: { $schema: 'payload' } })
+  })
+
   it('applies the OpenAI-safe conversion before generating provider schema', () => {
     const schema = z.object({
       title: z.string().min(1).max(100),
