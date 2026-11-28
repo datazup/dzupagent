@@ -425,6 +425,23 @@ describe('toStructuredOutputJsonSchema', () => {
     expect(properties['value']).toEqual({ anyOf: [{ type: 'string' }, { type: 'null' }] })
   })
 
+  it('normalizes a type union that sits beside an existing anyOf and keeps both constraints', () => {
+    const schema = z.object({ value: z.string() }).meta({
+      type: ['string', 'null'],
+      anyOf: [{ minLength: 1 }, { maxLength: 3 }],
+      allOf: [{ description: 'kept' }],
+    })
+
+    const jsonSchema = toStructuredOutputJsonSchema(schema)
+
+    expect(jsonSchema['type']).toBeUndefined()
+    expect(jsonSchema['anyOf']).toEqual([{ minLength: 1 }, { maxLength: 3 }])
+    expect(jsonSchema['allOf']).toEqual([
+      { description: 'kept' },
+      { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    ])
+  })
+
   it('drops the $schema keyword only from schema nodes, not from names or instance data', () => {
     const schema = z.object({
       $schema: z.string(),

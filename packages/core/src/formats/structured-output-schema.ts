@@ -261,16 +261,26 @@ function expandTypeUnion(node: Record<string, unknown>): Record<string, unknown>
     !Array.isArray(type)
     || type.length < 2
     || !type.every((member) => typeof member === 'string')
-    || node['anyOf'] !== undefined
   ) {
     return node
   }
 
+  const branches = (type as string[]).map((member) => ({ type: member }))
   const expanded: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(node)) {
     if (key !== 'type') expanded[key] = entry
   }
-  expanded['anyOf'] = (type as string[]).map((member) => ({ type: member }))
+
+  if (node['anyOf'] === undefined) {
+    expanded['anyOf'] = branches
+    return expanded
+  }
+
+  // The node already constrains itself with `anyOf`. Both constraints must
+  // still hold, so the type union joins `allOf` and the existing `anyOf` stays.
+  const existingAllOf = node['allOf']
+  if (existingAllOf !== undefined && !Array.isArray(existingAllOf)) return node
+  expanded['allOf'] = [...(existingAllOf ?? []), { anyOf: branches }]
   return expanded
 }
 
