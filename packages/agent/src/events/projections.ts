@@ -25,7 +25,7 @@ import { runEventSequencerFor } from './run-event-sequencer.js'
 export const RUN_EVENT_ENVELOPE_KEY: unique symbol = Symbol.for(AGENT_RUN_EVENT_SCHEMA) as never
 
 /** Legacy bus event type → run-event kind, for the emitters routed through envelopes. */
-export const BUS_EVENT_RUN_EVENT_TYPES = {
+const BUS_EVENT_RUN_EVENT_TYPES = {
   'tool:called': 'tool.started',
   'tool:result': 'tool.completed',
   'tool:error': 'tool.failed',

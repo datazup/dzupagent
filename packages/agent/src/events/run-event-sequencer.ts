@@ -70,7 +70,7 @@ export function createRunEventSequencer(
  * run is dropped first; a dropped run that emits again restarts at 1, so the
  * bound is set well above the number of runs one process drives at once.
  */
-export const MAX_RUN_SEQUENCERS_PER_BUS = 1024
+const MAX_RUN_SEQUENCERS_PER_BUS = 1024
 
 const sequencersByBus = new WeakMap<DzupEventBus, Map<string, RunEventSequencer>>()
 

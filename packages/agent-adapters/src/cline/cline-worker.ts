@@ -37,7 +37,7 @@ async function absent(path: string): Promise<void> {
   }
   throw new Error('CLINE_MCP_SETTINGS_UNSUPPORTED')
 }
-export const loadClineSdk: ClineWorkerDependencies['loadSdk'] = async (start, home) => {
+const loadClineSdk: ClineWorkerDependencies['loadSdk'] = async (start, home) => {
   if (!isAbsolute(home) || !isAbsolute(start.profileDir) || !isAbsolute(start.cwd)) throw new Error('CLINE_ABSOLUTE_PATH_REQUIRED')
   // Runs only in a fresh dedicated Node process, before any upstream import.
   const env = clineChildEnv(process.env, home)
