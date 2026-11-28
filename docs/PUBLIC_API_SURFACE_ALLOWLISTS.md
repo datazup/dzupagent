@@ -1,6 +1,6 @@
 # Public API Surface Allowlists
 
-Date: 2026-10-18
+Date: 2026-11-28
 
 Generated from package root facades plus `config/public-api-allowlists.json` and `config/server-api-tiers.json`.
 
@@ -461,7 +461,7 @@ Root index: `packages/codegen/src/index.ts`
 Root index: `packages/memory/src/index.ts`
 
 - Stable root sources: `27`
-- Deprecated transitional root sources: `45`
+- Deprecated transitional root sources: `47`
 - Internal-only root candidates: `0`
 - Migration window: Root transitional exports remain available through 0.x; accepted records, lifecycle, service, retrieval, workers, and pure projections use narrow subpaths. Knowledge and testing remain experimental and test-only. Effectful projection hosts remain a separately admitted MEM-P007-B concern.
 
@@ -508,7 +508,8 @@ Root index: `packages/memory/src/index.ts`
 | `stable` | `./session-search.js` | 5 | `exact:./session-search.js` | `SessionSearch`, `SearchQuery`, `SearchResult`, `SessionSearchConfig` |
 | `deprecated-transitional` | `./staged-writer.js` | 4 | `exact:./staged-writer.js` | `StagedWriter`, `StagedRecord`, `MemoryStage`, `StagedWriterConfig` |
 | `deprecated-transitional` | `./policy-aware-staged-writer.js` | 2 | `exact:./policy-aware-staged-writer.js` | `PolicyAwareStagedWriter`, `PolicyAwareStagedWriterConfig` |
-| `deprecated-transitional` | `./observation-candidate-store.js` | 8 | `exact:./observation-candidate-store.js` | `MemoryServiceObservationCandidateStore`, `OBSERVATION_CANDIDATE_SCHEMA`, `OBSERVATION_CONFIRMATION_RECEIPT_SCHEMA`, `createObservationConfirmationReceipt` |
+| `deprecated-transitional` | `./observation-candidate-store.js` | 9 | `exact:./observation-candidate-store.js` | `MemoryServiceObservationCandidateStore`, `OBSERVATION_CANDIDATE_SCHEMA`, `OBSERVATION_CONFIRMATION_RECEIPT_SCHEMA`, `createObservationConfirmationReceipt` |
+| `deprecated-transitional` | `./observation-buffer-store.js` | 13 | `exact:./observation-buffer-store.js` | `BaseStoreObservationBufferStore`, `OBSERVATION_BUFFER_SCHEMA`, `ObservationBufferSerializationError`, `RestoredObservationMessage` |
 | `deprecated-transitional` | `./write-policy.js` | 4 | `exact:./write-policy.js` | `defaultWritePolicy`, `composePolicies`, `WritePolicy`, `WriteAction` |
 | `stable` | `./retrieval/vector-search.js` | 3 | `prefix:./retrieval/` | `StoreVectorSearch`, `VectorSearchResult`, `VectorSearchProvider` |
 | `stable` | `./retrieval/vector-store-search.js` | 1 | `prefix:./retrieval/` | `VectorStoreSearch` |
@@ -526,7 +527,7 @@ Root index: `packages/memory/src/index.ts`
 | `deprecated-transitional` | `./dual-stream-writer.js` | 4 | `exact:./dual-stream-writer.js` | `DualStreamWriter`, `DualStreamConfig`, `PendingRecord`, `IngestResult` |
 | `deprecated-transitional` | `./sleep-consolidator.js` | 5 | `exact:./sleep-consolidator.js` | `SleepConsolidator`, `runSleepConsolidation`, `SleepConsolidationConfig`, `SleepConsolidationReport` |
 | `stable` | `./retrieval/community-detector.js` | 4 | `prefix:./retrieval/` | `CommunityDetector`, `MemoryCommunity`, `CommunityDetectorConfig`, `CommunityDetectionResult` |
-| `deprecated-transitional` | `./observational-memory.js` | 7 | `exact:./observational-memory.js` | `ObservationalMemory`, `ObservationalMemoryConfig`, `ObservationalMemoryStats`, `ObservationLifecycleEvent` |
+| `deprecated-transitional` | `./observational-memory.js` | 8 | `exact:./observational-memory.js` | `ObservationalMemory`, `BufferPersistResult`, `ObservationalMemoryConfig`, `ObservationalMemoryStats` |
 | `stable` | `./retrieval/relationship-store.js` | 5 | `prefix:./retrieval/` | `RelationshipStore`, `RelationshipType`, `RelationshipEdge`, `EdgeMetadata` |
 | `deprecated-transitional` | `./multi-network-memory.js` | 10 | `exact:./multi-network-memory.js` | `MultiNetworkMemory`, `DEFAULT_NETWORK_CONFIGS`, `MemoryNetwork`, `NetworkConfig` |
 | `stable` | `./provenance/index.js` | 8 | `prefix:./provenance/` | `ProvenanceWriter`, `createProvenance`, `extractProvenance`, `createContentHash` |
@@ -551,6 +552,7 @@ Root index: `packages/memory/src/index.ts`
 | `deprecated-transitional` | `./skill-packs.js` | 4 | `exact:./skill-packs.js` | `SkillPackLoader`, `BUILT_IN_PACKS`, `SkillPack`, `SkillPackEntry` |
 | `deprecated-transitional` | `./memory-integrator.js` | 3 | `exact:./memory-integrator.js` | `MemoryIntegrator`, `MemoryContext`, `MemoryIntegratorConfig` |
 | `deprecated-transitional` | `./tenant-scoped-store.js` | 3 | `exact:./tenant-scoped-store.js` | `TenantScopedStore`, `TenantScopedStoreConfig`, `TenantSearchResult` |
+| `deprecated-transitional` | `./namespace-match.js` | 3 | `exact:./namespace-match.js` | `namespaceEquals`, `namespaceUnder`, `NamespacedItem` |
 | `deprecated-transitional` | `./shared/reference-tracker.js` | 2 | `prefix:./shared/` | `InMemoryReferenceTracker`, `ReferenceCountEntry` |
 | `stable` | `./provenance/redis-reference-tracker.js` | 7 | `prefix:./provenance/` | `RedisReferenceTracker`, `createReferenceTracker`, `RedisReferenceTrackerOptions`, `RedisClientLike` |
 | `deprecated-transitional` | `./graph/index.js` | 14 | `prefix:./graph/` | `TeamMemoryGraph`, `TrustScorer`, `ConflictResolver`, `GraphQuery` |
@@ -659,7 +661,7 @@ Root index: `packages/connectors/src/index.ts`
 Root index: `packages/agent-adapters/src/index.ts`
 
 - Stable root sources: `31`
-- Deprecated transitional root sources: `99`
+- Deprecated transitional root sources: `103`
 - Internal-only root candidates: `0`
 - Migration window: Root transitional exports remain available through 0.x with new code expected to use providers/orchestration/workflow/http/persistence/rules/learning/recovery subpaths before a future 1.0 root contraction.
 
@@ -690,6 +692,10 @@ Root index: `packages/agent-adapters/src/index.ts`
 | `deprecated-transitional` | `./codex/codex-adapter.js` | 2 | `prefix:./codex/` | `CodexAdapter`, `createCodexAdapter` |
 | `deprecated-transitional` | `./codex/codex-cli-adapter.js` | 3 | `prefix:./codex/` | `CodexCliAdapter`, `createCodexCliAdapter`, `CodexCliAdapterConfig` |
 | `deprecated-transitional` | `./codex/codex-backend.js` | 2 | `prefix:./codex/` | `createCodexBackendAdapter`, `CodexBackendConfig` |
+| `deprecated-transitional` | `./quota/provider-quota-probe.js` | 5 | `exact:./quota/provider-quota-probe.js` | `PROVIDER_QUOTA_DEFAULT_OBSERVATION_TTL_MS`, `providerQuotaReadingFromObservations`, `providerQuotaUnavailableReading`, `ProviderQuotaProbe` |
+| `deprecated-transitional` | `./quota/provider-quota-observation-store.js` | 5 | `exact:./quota/provider-quota-observation-store.js` | `InMemoryProviderQuotaObservationStore`, `recordProviderQuotaReading`, `InMemoryProviderQuotaObservationStoreOptions`, `ProviderQuotaObservationStore` |
+| `deprecated-transitional` | `./codex/codex-quota-probe.js` | 8 | `prefix:./codex/` | `CODEX_QUOTA_PROVIDER`, `CODEX_QUOTA_RPC_METHOD`, `CODEX_QUOTA_RPC_PARAMS`, `createCodexQuotaProbe` |
+| `deprecated-transitional` | `./claude/claude-quota-observation.js` | 8 | `prefix:./claude/` | `CLAUDE_QUOTA_PROVIDER`, `CLAUDE_QUOTA_SOURCE`, `createClaudeQuotaObservationSource`, `parseClaudeStatusLineRateLimits` |
 | `deprecated-transitional` | `./gemini/gemini-adapter.js` | 3 | `prefix:./gemini/` | `GeminiCLIAdapter`, `createGeminiCliAdapter`, `GeminiCliAdapterConfig` |
 | `deprecated-transitional` | `./gemini/gemini-sdk-adapter.js` | 2 | `prefix:./gemini/` | `GeminiSDKAdapter`, `GeminiSDKAdapterConfig` |
 | `deprecated-transitional` | `./gemini/gemini-backend.js` | 2 | `prefix:./gemini/` | `createGeminiBackendAdapter`, `GeminiBackendConfig` |
@@ -853,7 +859,7 @@ Root index: `packages/otel/src/index.ts`
 Root index: `packages/runtime-contracts/src/index.ts`
 
 - Stable root sources: `14`
-- Deprecated transitional root sources: `0`
+- Deprecated transitional root sources: `2`
 - Internal-only root candidates: `0`
 - Migration window: Runtime contract root exports are stable neutral contracts. New domain contracts use governed subpaths; the stable ./recursive-scope contract surface does not admit recursive execution.
 
@@ -873,6 +879,8 @@ Root index: `packages/runtime-contracts/src/index.ts`
 
 | Root Class | Source Module | Export Count | Matched Rule | Sample Exports |
 | --- | --- | ---: | --- | --- |
+| `deprecated-transitional` | `./execution-offer-routing.js` | 11 | `exact:./execution-offer-routing.js` | `EXECUTION_OFFER_ROUTING_SCHEMA`, `validateRoutingObservation`, `RoutingObservation`, `RoutingCapacity` |
+| `deprecated-transitional` | `./provider-quota.js` | 23 | `exact:./provider-quota.js` | `PROVIDER_QUOTA_COLLECTION_METHODS`, `PROVIDER_QUOTA_DEFAULT_MAX_CLOCK_SKEW_MS`, `PROVIDER_QUOTA_LIMITS`, `PROVIDER_QUOTA_REASON_CODES` |
 | `stable` | `./planning.js` | 4 | `exact:./planning.js` | `FeatureBrief`, `PersonaProfile`, `PersonaRoleType`, `WorkItem` |
 | `stable` | `./execution.js` | 4 | `exact:./execution.js` | `ExecutionRun`, `ExecutionRunStatus`, `PromptRecord`, `PromptType` |
 | `stable` | `./ledger.js` | 4 | `exact:./ledger.js` | `Artifact`, `ArtifactType`, `BudgetBucket`, `CostLedgerEntry` |

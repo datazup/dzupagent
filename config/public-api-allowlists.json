@@ -347,6 +347,7 @@
         { "match": "exact", "pattern": "./operation-outcome.js" },
         { "match": "exact", "pattern": "./observation-candidate-store.js" },
         { "match": "exact", "pattern": "./observation-buffer-store.js" },
+        { "match": "exact", "pattern": "./namespace-match.js" },
         { "match": "prefix", "pattern": "./shared/" },
         { "match": "prefix", "pattern": "./graph/" }
       ],
@@ -499,6 +500,11 @@
           "match": "exact",
           "pattern": "./provider-request-capability-inspection.js"
         },
+        { "match": "exact", "pattern": "./quota/provider-quota-probe.js" },
+        {
+          "match": "exact",
+          "pattern": "./quota/provider-quota-observation-store.js"
+        },
         { "match": "exact", "pattern": "@dzupagent/adapter-types" }
       ],
       "subpaths": {
@@ -562,7 +568,10 @@
         { "match": "exact", "pattern": "./flow-runtime-input.js" },
         { "match": "exact", "pattern": "./execution-boundary-evidence.js" }
       ],
-      "transitionalRoot": [],
+      "transitionalRoot": [
+        { "match": "exact", "pattern": "./execution-offer-routing.js" },
+        { "match": "exact", "pattern": "./provider-quota.js" }
+      ],
       "subpaths": {
         "./orchestration": "primitive invocation, durable runtime task, continuation, and execution-leaf catalog contracts",
         "./agent-blueprint": "provider-neutral agent blueprint, catalog, compiled descriptor, and validation contracts",

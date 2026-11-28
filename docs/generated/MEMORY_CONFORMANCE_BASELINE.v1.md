@@ -1,10 +1,10 @@
 # Memory conformance baseline v1
 
 - Result: **passed**
-- Source digest: `sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733` (161 files)
+- Source digest: `sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702` (161 files)
 - Config digest: `sha256:936c9124f40283f5aef5793e2b3c641c6d28c95aeb26c0e08a84245756be0e4c`
-- Profile digest: `sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e`
-- Result digest: `sha256:d3813e3cbd0d8d90732220e9ed69b6cd57486bafee38ccaee99be8414c372a37`
+- Profile digest: `sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c`
+- Result digest: `sha256:84548baa3fc7cfb50701162af964ae1deafb1e5ab9c483d66cc4800adc1057d3`
 - Provider-free: **passed**
 - Live provider: **not-run**
 - Production: **not-enabled**
@@ -13,13 +13,13 @@
 
 | Suite | Status | Passed | Failed | Expected red | Digest |
 | --- | --- | ---: | ---: | ---: | --- |
-| memory-record-conformance | passed | 5 | 0 | 0 | `sha256:c1e73670bb23bdc02bef0a90330cdbd3075fa151b94a25312bc0882484b9faac` |
-| memory-lifecycle-conformance | passed | 8 | 0 | 0 | `sha256:fa421334110c0bd5499651cb9efc5f5ad91f700115ce61579c3ab020b77db9de` |
-| memory-store-conformance | passed | 8 | 0 | 0 | `sha256:23579a38cfa711395b5b104fb74aaf8b898f0f7221e4984be2d89173303b2c65` |
-| memory-retrieval-conformance | passed | 9 | 0 | 0 | `sha256:76a58e954de02130055c449a02420be136725f41f4484687635a94ea0f06802d` |
-| memory-compaction-conformance | passed | 8 | 0 | 0 | `sha256:fa4026a7ee35102354fbb30fd740af955ddb19a793e154e2139567ae8a344ed6` |
-| memory-deletion-conformance | passed | 4 | 0 | 0 | `sha256:2344042ca2ed0507c7c57d6464a6ac4c91ed7e98565350f8e1f8856ad33c4c89` |
-| memory-worker-conformance | passed | 15 | 0 | 0 | `sha256:14636f7a6a9f99e34e6bc244cb23c4160bbe1644a143e1dbf19241c3dba50ec2` |
+| memory-record-conformance | passed | 5 | 0 | 0 | `sha256:a4eac4accb1f423f35a04ba6d6ad062a8de209bdda97faf9d6004b85e9130e63` |
+| memory-lifecycle-conformance | passed | 8 | 0 | 0 | `sha256:3d6800ce01117f08b8853ef6a30dac5790e2cabcf36d1e0b2b638b009f302ce1` |
+| memory-store-conformance | passed | 8 | 0 | 0 | `sha256:30ad4e9c55aff8fd9a3927c58fae415ed8891d85f823dfa694c5b49e43639b65` |
+| memory-retrieval-conformance | passed | 9 | 0 | 0 | `sha256:859e0ec71e5601decde290fec75c1444a1736d3dabcaa3d43cf5ab022247e12c` |
+| memory-compaction-conformance | passed | 8 | 0 | 0 | `sha256:431462b8b4963c4c47f9342d5661a13f1a9a50a9ace24fdb7222a54193b0bf60` |
+| memory-deletion-conformance | passed | 4 | 0 | 0 | `sha256:03a73181df77be2746959116379e026a5d797eb98b129a548365f97708b31010` |
+| memory-worker-conformance | passed | 15 | 0 | 0 | `sha256:1514f57666cf2c4aeddf5a5536850cd3c167dfe7a0e640683c09e6c035628e2a` |
 
 ## Aggregate
 

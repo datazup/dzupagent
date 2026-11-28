@@ -3,7 +3,7 @@
   "packet": "MEM-P000",
   "sourceIdentity": {
     "kind": "content-digest-set",
-    "digest": "sha256:ecaaf557678f5984a57bb59bdf52a1851396140955e85ab0916fbedf75dff2de",
+    "digest": "sha256:5dbce2793025a850568705a174e19b8ae4c9a86589f9ce216bde258ccc483836",
     "inputs": [
       {
         "path": "config/memory-api-census.v1.json",
@@ -24,7 +24,7 @@
             "@dzupagent/memory-ipc"
           ]
         },
-        "sha256": "sha256:657ddd6d0303580f67dd01a50640bcbd3b2228b0b1d70627ba62fc85b254f3d7"
+        "sha256": "sha256:4ed91a2ddb40b3319cb0f5f7c4f611dcfd61203e4cb69e68c822bd2e1549a316"
       },
       {
         "path": "packages/agent-types/package.json",
@@ -104,7 +104,7 @@
       },
       {
         "path": "packages/context/src/context-eviction.ts",
-        "sha256": "sha256:c6bb9777628c724e687014e6a5bf94a26d5e0567590117ff6aebf9a2ca15caed"
+        "sha256": "sha256:f4e4321d2d4afc8c0233a8fd4b79151112ea26282d4804332ea0c62257c9c0a6"
       },
       {
         "path": "packages/context/src/index.ts",
@@ -116,7 +116,7 @@
       },
       {
         "path": "packages/context/src/tool-results/__tests__/compact-completed-tool-results.test.ts",
-        "sha256": "sha256:369c3e980ba7b26c43b295429aee05cd68f7df64f085c67db3cfbe0697532b1a"
+        "sha256": "sha256:ff263d3d3df155517946cf029e02203ccf0bbfd21bb89a1591e9c1d163a5b43c"
       },
       {
         "path": "packages/context/src/tool-results/__tests__/memory-compaction-conformance-port.ts",
@@ -128,7 +128,7 @@
       },
       {
         "path": "packages/context/src/tool-results/compact-completed-tool-results.ts",
-        "sha256": "sha256:b048dcc327bfb664891fb10b8bcae22cc14f8cbe354c920595266dc0572b809f"
+        "sha256": "sha256:bc756f6237d7fc43be784c1f0b2a74cd2870cdb31682b69fd89d64eb20f980aa"
       },
       {
         "path": "packages/context/src/tool-results/compaction-internals.ts",
@@ -196,7 +196,7 @@
       },
       {
         "path": "packages/memory/src/__tests__/observation-candidate-store.test.ts",
-        "sha256": "sha256:ec92ee6b92b9cd4adb8b5610f163d4ea0858ef236ad53aa70a1ddda70c427340"
+        "sha256": "sha256:d07e02f9175238f65390a226dcb4e58156b72101848cd6da2285ae830398309f"
       },
       {
         "path": "packages/memory/src/__tests__/policy-aware-staged-writer.test.ts",
@@ -216,7 +216,7 @@
       },
       {
         "path": "packages/memory/src/__tests__/search-retrieval.test.ts",
-        "sha256": "sha256:a1f007485aeebdd9ac89ed2066e289c0efed21635b4da5f3f35c87bc8ff15ad2"
+        "sha256": "sha256:a5e0972c10f3f6764b5b53c6ca2561ddcb1df63ab3eff50f5cee38382f18efba"
       },
       {
         "path": "packages/memory/src/__tests__/service-export-map.test.ts",
@@ -240,7 +240,7 @@
       },
       {
         "path": "packages/memory/src/index.ts",
-        "sha256": "sha256:5569550fddcf99637198480a662fb7ff1b279aa6f7213b7ad4efb05ae2dfeaf5"
+        "sha256": "sha256:f51db263285103f096218490c904e39adae0ca5b04edc6c68e924e3ad1193be3"
       },
       {
         "path": "packages/memory/src/knowledge/index.ts",
@@ -300,7 +300,7 @@
       },
       {
         "path": "packages/memory/src/memory-service-store.ts",
-        "sha256": "sha256:9c1d4635fadb9248660652d8ebe4ce13b9e929882eecdc795e03195f5d139a23"
+        "sha256": "sha256:1f46ea938a9d74466f0316bb4c2ea6c429f412c9108fdd1942fd3a3ae3a5570d"
       },
       {
         "path": "packages/memory/src/memory-service.ts",
@@ -308,7 +308,7 @@
       },
       {
         "path": "packages/memory/src/observation-candidate-store.ts",
-        "sha256": "sha256:0da43b520b11148c8d2562a00fd9fde7bbdb725d9983e5e7f1b30ea5da4d6dbf"
+        "sha256": "sha256:e6ec18415b71276f1776972323366aa930b463012482c0543a8b67203606809a"
       },
       {
         "path": "packages/memory/src/policy-aware-staged-writer.ts",
@@ -464,7 +464,7 @@
       },
       {
         "path": "packages/memory/src/service/__tests__/compatibility.test.ts",
-        "sha256": "sha256:2fcc8918826aa1e1f8426900156546e677d6a8dbdc2e579f617b88523760d5f4"
+        "sha256": "sha256:f759c113aa8d487f7819042593c93ee71c660cda6d627ecd712986dbb4b10885"
       },
       {
         "path": "packages/memory/src/service/__tests__/service-facade.test.ts",
@@ -528,7 +528,7 @@
       },
       {
         "path": "packages/memory/src/tenant-scoped-store.ts",
-        "sha256": "sha256:0abb025ab361e7635f4d1a6049c01f38036258c27644bc042ded67bb3fea1948"
+        "sha256": "sha256:417d4aca0db83a37ce6d85887b304509dccef1f5cc6ce820815328e75580a185"
       },
       {
         "path": "packages/memory/src/testing/__tests__/compaction-conformance-v1.test.ts",
@@ -701,7 +701,7 @@
     ]
   },
   "summary": {
-    "currentExportCount": 738,
+    "currentExportCount": 756,
     "currentSurfaceCount": 16,
     "currentDecisionCount": 63,
     "plannedSurfaceCount": 86,
@@ -710,7 +710,7 @@
       "deprecate": 1,
       "extend": 45,
       "new": 17,
-      "reuse": 675
+      "reuse": 693
     },
     "plannedByDisposition": {
       "extend": 20,
@@ -732,7 +732,7 @@
       "declared-subpath": 87,
       "internal": 25,
       "stable-root": 352,
-      "transitional-root": 274
+      "transitional-root": 292
     }
   },
   "ownership": {
@@ -5680,6 +5680,51 @@
       "specifier": "@dzupagent/memory",
       "visibility": "public",
       "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "BaseStoreObservationBufferStoreOptions",
+      "kind": "type",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "BaseStoreObservationBufferStoreOptions",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "BaseStoreObservationBufferStore",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "BaseStoreObservationBufferStore",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "BufferPersistResult",
+      "kind": "type",
+      "sourceModule": "./observational-memory.js",
+      "sourceSymbol": "BufferPersistResult",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
       "symbol": "buildNamespaceTuple",
       "kind": "value",
       "sourceModule": "./memory-service-store.js",
@@ -6614,6 +6659,21 @@
       "kind": "value",
       "sourceModule": "./write-policy.js",
       "sourceSymbol": "defaultWritePolicy",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "deserializeObservationMessage",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "deserializeObservationMessage",
       "apiClass": "transitional-root",
       "disposition": "reuse",
       "target": null,
@@ -8605,6 +8665,51 @@
       "specifier": "@dzupagent/memory",
       "visibility": "public",
       "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "NamespacedItem",
+      "kind": "type",
+      "sourceModule": "./namespace-match.js",
+      "sourceSymbol": "NamespacedItem",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "namespaceEquals",
+      "kind": "value",
+      "sourceModule": "./namespace-match.js",
+      "sourceSymbol": "namespaceEquals",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "namespaceUnder",
+      "kind": "value",
+      "sourceModule": "./namespace-match.js",
+      "sourceSymbol": "namespaceUnder",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
       "symbol": "NetworkConfig",
       "kind": "type",
       "sourceModule": "./multi-network-memory.js",
@@ -8680,6 +8785,21 @@
       "specifier": "@dzupagent/memory",
       "visibility": "public",
       "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "OBSERVATION_BUFFER_SCHEMA",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "OBSERVATION_BUFFER_SCHEMA",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
       "symbol": "OBSERVATION_CANDIDATE_SCHEMA",
       "kind": "value",
       "sourceModule": "./observation-candidate-store.js",
@@ -8744,6 +8864,81 @@
       "kind": "value",
       "sourceModule": "./observational-memory.js",
       "sourceSymbol": "ObservationalMemory",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "ObservationBufferLoadResult",
+      "kind": "type",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "ObservationBufferLoadResult",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "ObservationBufferRecord",
+      "kind": "type",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "ObservationBufferRecord",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "ObservationBufferSerializationError",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "ObservationBufferSerializationError",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "ObservationBufferStore",
+      "kind": "type",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "ObservationBufferStore",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "ObservationCandidateLoadResult",
+      "kind": "type",
+      "sourceModule": "./observation-candidate-store.js",
+      "sourceSymbol": "ObservationCandidateLoadResult",
       "apiClass": "transitional-root",
       "disposition": "reuse",
       "target": null,
@@ -8980,6 +9175,21 @@
       "specifier": "@dzupagent/memory",
       "visibility": "public",
       "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "parseObservationBufferRecord",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "parseObservationBufferRecord",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
       "symbol": "PendingRecord",
       "kind": "type",
       "sourceModule": "./dual-stream-writer.js",
@@ -8999,6 +9209,36 @@
       "kind": "type",
       "sourceModule": "./sharing/index.js",
       "sourceSymbol": "PendingShareRequest",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "PersistedObservationMessage",
+      "kind": "type",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "PersistedObservationMessage",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "PersistedObservationMessageType",
+      "kind": "type",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "PersistedObservationMessageType",
       "apiClass": "transitional-root",
       "disposition": "reuse",
       "target": null,
@@ -9550,6 +9790,21 @@
       "specifier": "@dzupagent/memory",
       "visibility": "public",
       "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "RestoredObservationMessage",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "RestoredObservationMessage",
+      "apiClass": "transitional-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
       "symbol": "RetentionPolicy",
       "kind": "type",
       "sourceModule": "./sharing/index.js",
@@ -9930,6 +10185,21 @@
       "sourceModule": "./memory-types.js",
       "sourceSymbol": "SemanticStoreAdapter",
       "apiClass": "stable-root",
+      "disposition": "reuse",
+      "target": null,
+      "rationale": "Retain current behavior and compatibility unless an explicit override applies."
+    },
+    {
+      "surfaceId": "memory-root",
+      "owner": "@dzupagent/memory",
+      "specifier": "@dzupagent/memory",
+      "visibility": "public",
+      "sourceFile": "packages/memory/src/index.ts",
+      "symbol": "serializeObservationMessage",
+      "kind": "value",
+      "sourceModule": "./observation-buffer-store.js",
+      "sourceSymbol": "serializeObservationMessage",
+      "apiClass": "transitional-root",
       "disposition": "reuse",
       "target": null,
       "rationale": "Retain current behavior and compatibility unless an explicit override applies."

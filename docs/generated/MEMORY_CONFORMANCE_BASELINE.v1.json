@@ -3,11 +3,11 @@
   "harnessVersion": "mem-p007a-v1",
   "fixturePolicy": "invented-provider-free-only",
   "historySemantics": "lifecycle-history-evaluated-at-query-as-of",
-  "baseCommit": "f44c458543800d26fe54fb883c35bd5aeb08edb3",
-  "baseTree": "c3c6e1cd1932fe3a342f0aeafaff7f42cd56ad38",
+  "baseCommit": "e78621971ca53616c954bc3be9266a8f17cdb6ed",
+  "baseTree": "9408b9a43d8e89cf6279dfb1795f7b9fc5a9ad11",
   "configDigest": "sha256:936c9124f40283f5aef5793e2b3c641c6d28c95aeb26c0e08a84245756be0e4c",
   "source": {
-    "digest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+    "digest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
     "files": [
       {
         "path": "config/memory-api-census.v1.json",
@@ -15,11 +15,11 @@
       },
       {
         "path": "config/public-api-allowlists.json",
-        "digest": "sha256:0517310cacc0832a506ec462541b4b5dada7359fcc422ad5c9c5ec5bf357087e"
+        "digest": "sha256:f28e2ef50c363b1615e4c6be805b5dfb1242a685bed3465f4d475e41324aa931"
       },
       {
         "path": "package.json",
-        "digest": "sha256:f4146ec77075c6241d7c696443550ba782716e50a1d7569f48a0fa1d3e63595e"
+        "digest": "sha256:fd24f323d81a9b7b189ce2fa4b5dc816e288fc1fcb597ebc2f07d7aac1f9a9a6"
       },
       {
         "path": "packages/agent/src/__tests__/memory-context-loader-lifecycle.test.ts",
@@ -39,11 +39,11 @@
       },
       {
         "path": "packages/context/src/__tests__/auto-compress-tool-results.test.ts",
-        "digest": "sha256:b2b6ec165865393cded1e35dc33e9ed84624ff78291e4cd899f62eb5c86f8b5b"
+        "digest": "sha256:f3903289cc1f8850c6626c0c2102511d3cda254c86dfdd12a97ddda07225b351"
       },
       {
         "path": "packages/context/src/tool-results/__tests__/compact-completed-tool-results.test.ts",
-        "digest": "sha256:369c3e980ba7b26c43b295429aee05cd68f7df64f085c67db3cfbe0697532b1a"
+        "digest": "sha256:ff263d3d3df155517946cf029e02203ccf0bbfd21bb89a1591e9c1d163a5b43c"
       },
       {
         "path": "packages/context/src/tool-results/__tests__/memory-compaction-conformance-port.ts",
@@ -55,7 +55,7 @@
       },
       {
         "path": "packages/context/src/tool-results/compact-completed-tool-results.ts",
-        "digest": "sha256:b048dcc327bfb664891fb10b8bcae22cc14f8cbe354c920595266dc0572b809f"
+        "digest": "sha256:bc756f6237d7fc43be784c1f0b2a74cd2870cdb31682b69fd89d64eb20f980aa"
       },
       {
         "path": "packages/context/src/tool-results/compaction-internals.ts",
@@ -391,7 +391,7 @@
       },
       {
         "path": "packages/memory/src/service/__tests__/compatibility.test.ts",
-        "digest": "sha256:2fcc8918826aa1e1f8426900156546e677d6a8dbdc2e579f617b88523760d5f4"
+        "digest": "sha256:f759c113aa8d487f7819042593c93ee71c660cda6d627ecd712986dbb4b10885"
       },
       {
         "path": "packages/memory/src/service/__tests__/fixtures.ts",
@@ -651,11 +651,11 @@
       },
       {
         "path": "yarn.lock",
-        "digest": "sha256:607e6720fca6faa58c7b0c62d4ee8e96ea01e286636f8b3059615cd96949653e"
+        "digest": "sha256:29de6cc7cbd6234220ece6097ac827d75ddffb9898a98928bd795f4a95ee7e69"
       }
     ]
   },
-  "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
+  "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
   "status": "passed",
   "counts": {
     "total": 57,
@@ -1022,8 +1022,8 @@
       "fixtureDigest": "sha256:001a4b89e1a5c0c36b409cfb37517e784df4e447aae24d2326153b1a34c43f18",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -1095,7 +1095,7 @@
           "evidenceDigests": []
         }
       ],
-      "reportDigest": "sha256:c1e73670bb23bdc02bef0a90330cdbd3075fa151b94a25312bc0882484b9faac"
+      "reportDigest": "sha256:a4eac4accb1f423f35a04ba6d6ad062a8de209bdda97faf9d6004b85e9130e63"
     },
     {
       "schema": "datazup.memory.conformance-report/v1",
@@ -1108,8 +1108,8 @@
       "fixtureDigest": "sha256:426592bdba1ee8eac3607587a53b487eb1d01b2af4fdacd2892f9da26004190c",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -1227,7 +1227,7 @@
           ]
         }
       ],
-      "reportDigest": "sha256:fa421334110c0bd5499651cb9efc5f5ad91f700115ce61579c3ab020b77db9de"
+      "reportDigest": "sha256:3d6800ce01117f08b8853ef6a30dac5790e2cabcf36d1e0b2b638b009f302ce1"
     },
     {
       "schema": "datazup.memory.conformance-report/v1",
@@ -1240,8 +1240,8 @@
       "fixtureDigest": "sha256:0fe1d3b258ec6c2747729c6deb6419013f26882dc906e5cc26289440f650407e",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -1350,7 +1350,7 @@
           "evidenceDigests": []
         }
       ],
-      "reportDigest": "sha256:23579a38cfa711395b5b104fb74aaf8b898f0f7221e4984be2d89173303b2c65"
+      "reportDigest": "sha256:30ad4e9c55aff8fd9a3927c58fae415ed8891d85f823dfa694c5b49e43639b65"
     },
     {
       "schema": "datazup.memory.conformance-report/v1",
@@ -1363,8 +1363,8 @@
       "fixtureDigest": "sha256:c055599e6e578f4c13744aca230ab53c087ee756429f690d975a84f4dfd5b58e",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -1674,7 +1674,7 @@
           ]
         }
       ],
-      "reportDigest": "sha256:76a58e954de02130055c449a02420be136725f41f4484687635a94ea0f06802d"
+      "reportDigest": "sha256:859e0ec71e5601decde290fec75c1444a1736d3dabcaa3d43cf5ab022247e12c"
     },
     {
       "schema": "datazup.memory.conformance-report/v1",
@@ -1687,8 +1687,8 @@
       "fixtureDigest": "sha256:742ca18553e99b7639c57bef0b1f0bb8c92b4972d1f71172992d97ff0e2456bb",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -1831,7 +1831,7 @@
           "evidenceDigests": []
         }
       ],
-      "reportDigest": "sha256:fa4026a7ee35102354fbb30fd740af955ddb19a793e154e2139567ae8a344ed6"
+      "reportDigest": "sha256:431462b8b4963c4c47f9342d5661a13f1a9a50a9ace24fdb7222a54193b0bf60"
     },
     {
       "schema": "datazup.memory.conformance-report/v1",
@@ -1844,8 +1844,8 @@
       "fixtureDigest": "sha256:1674fb14b238cb9ce744b6a3009a939564089b96e2cf9ef39064b7cbd2d2890b",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -1911,7 +1911,7 @@
           ]
         }
       ],
-      "reportDigest": "sha256:2344042ca2ed0507c7c57d6464a6ac4c91ed7e98565350f8e1f8856ad33c4c89"
+      "reportDigest": "sha256:03a73181df77be2746959116379e026a5d797eb98b129a548365f97708b31010"
     },
     {
       "schema": "datazup.memory.conformance-report/v1",
@@ -1924,8 +1924,8 @@
       "fixtureDigest": "sha256:2f4ddb0045e61a574d09f20ce30af0cc4016ebf6c5b9f7e038122a35cdaad741",
       "profileId": "mem-p007a-provider-free-baseline",
       "profileVersion": "v1",
-      "profileDigest": "sha256:bae5612d6bad5019d71e38fa53c939bc5dcc931cd7e8b27d5460d7ffe4e8cb1e",
-      "sourceDigest": "sha256:bbb41d98d9013e8094160b8a43ce764e3fe158ec1bcbb6b7e1892f4dcb84e733",
+      "profileDigest": "sha256:6581bc897928ede8d0c0a0d937867f1c7e04513daf9990f8e18c75234c7ffc6c",
+      "sourceDigest": "sha256:cbaccd63bd1c546d06d08fb360f0b94e790cb2444ec3e7e918f779ce3f469702",
       "environment": {
         "schema": "datazup.memory.conformance-environment/v1",
         "network": "disabled",
@@ -2513,8 +2513,8 @@
           ]
         }
       ],
-      "reportDigest": "sha256:14636f7a6a9f99e34e6bc244cb23c4160bbe1644a143e1dbf19241c3dba50ec2"
+      "reportDigest": "sha256:1514f57666cf2c4aeddf5a5536850cd3c167dfe7a0e640683c09e6c035628e2a"
     }
   ],
-  "resultDigest": "sha256:d3813e3cbd0d8d90732220e9ed69b6cd57486bafee38ccaee99be8414c372a37"
+  "resultDigest": "sha256:84548baa3fc7cfb50701162af964ae1deafb1e5ab9c483d66cc4800adc1057d3"
 }
