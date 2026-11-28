@@ -109,6 +109,7 @@
           "packages/server/src/routes/a2a/helpers.ts",
           "packages/server/src/routes/a2a/index.ts",
           "packages/server/src/routes/a2a/jsonrpc-handlers.ts",
+          "packages/server/src/routes/a2a/jsonrpc-message-send.ts",
           "packages/server/src/routes/a2a/jsonrpc-route.ts",
           "packages/server/src/routes/a2a/message-routes.ts",
           "packages/server/src/routes/a2a/task-routes.ts",
@@ -217,8 +218,8 @@
         "packages/server/src/routes/a2a/well-known.ts": {
           "category": "compatibility-maintenance",
           "mounts": [""],
-          "endpoints": ["GET /.well-known/agent.json"],
-          "mountedEndpoints": ["GET /.well-known/agent.json"]
+          "endpoints": ["GET /.well-known/agent-card.json", "GET /.well-known/agent.json"],
+          "mountedEndpoints": ["GET /.well-known/agent-card.json", "GET /.well-known/agent.json"]
         },
         "packages/server/src/routes/agents.ts": {
           "category": "framework-primitive",

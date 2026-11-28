@@ -70,7 +70,10 @@ describe('bounded CLI runtime', () => {
     }, { spawn, beforeSpawn: candidate => { admissionSignal = candidate.signal; entered(); return pending; } })).catch(error => error);
     await ready;
     if (reason === 'abort') controller.abort();
-    const outcome = await Promise.race([result, new Promise(resolve => { setTimeout(() => resolve('still waiting'), 100); })]);
+    // Settles while the authorizer is still pending (it is only released below).
+    let outcome: unknown = 'still waiting';
+    void result.then(value => { outcome = value; });
+    await vi.waitFor(() => { expect(outcome).not.toBe('still waiting'); }, { timeout: 1000, interval: 5 });
     expect(outcome).toMatchObject({ code: reason === 'timeout' ? 'ADAPTER_TIMEOUT' : 'AGENT_ABORTED' });
     expect(spawn).not.toHaveBeenCalled(); expect(cleanup).toHaveBeenCalledOnce();
     expect(admissionSignal?.aborted).toBe(true);
