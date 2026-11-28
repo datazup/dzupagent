@@ -22,10 +22,10 @@ export const taskLockKey = (scope: { tenantId: string; ownerKey: string; taskId:
 export const CANCELED_TEXT = 'Task was canceled'
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/u
-export const MAX_RESULT_BYTES = 1024 * 1024
+const MAX_RESULT_BYTES = 1024 * 1024
 /** Bounds applied before any copy, serialization or hashing of a port answer or late result. */
-export const MAX_PARTS = 256
-export const MAX_MEDIA_TYPE_CHARS = 256
+const MAX_PARTS = 256
+const MAX_MEDIA_TYPE_CHARS = 256
 
 export type InspectKind = 'dispatch' | 'cancel'
 /** `stopped` is a cancel-kind answer only: the Worker side confirms the work has stopped. */

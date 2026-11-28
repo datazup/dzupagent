@@ -1,5 +1,4 @@
 /** Deliberately small JSON-only protocol. No credentials or arbitrary SDK config. */
-export const CLINE_PROTOCOL_VERSION = 1 as const
 export const CLINE_LIMITS = Object.freeze({ frameBytes: 262_144, outputBytes: 8_388_608, queue: 128, approvals: 16 })
 export interface ClineBinding { version: 1; runId: string; sessionId: string }
 export interface ClineStart extends ClineBinding {
