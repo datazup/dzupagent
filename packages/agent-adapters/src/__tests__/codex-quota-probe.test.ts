@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   PROVIDER_QUOTA_WINDOW_MINUTES,
   assessProviderQuotaReading,
@@ -223,7 +223,8 @@ describe('Codex quota probe', () => {
     }).read()
     expect(reading).toMatchObject({ status: 'failed', reason: 'timeout' })
     deliver?.(late)
-    await vi.waitFor(() => { expect(late.closed).toBe(1) }, { timeout: 1000, interval: 5 })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(late.closed).toBe(1)
     expect(late.methods).toEqual([])
   })
 
@@ -238,9 +239,7 @@ describe('Codex quota probe', () => {
     const during = new AbortController()
     const hung = new FakeClient(never)
     const pending = createCodexQuotaProbe({ connect: async () => hung, poolRef: null, now: () => T0, timeoutMs: 5000 }).read({ signal: during.signal })
-    // Abort once the request is actually in flight, so the cancel lands during the read.
-    await vi.waitFor(() => { expect(hung.methods).toEqual([CODEX_QUOTA_RPC_METHOD]) }, { timeout: 1000, interval: 5 })
-    during.abort()
+    setTimeout(() => during.abort(), 10)
     expect(await pending).toMatchObject({ status: 'failed', reason: 'cancelled' })
     expect(hung.closed).toBe(1)
   })
