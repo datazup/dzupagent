@@ -6,8 +6,12 @@
  *   optionally with opt-in record expiry (`ttlMs`, `ttlSweepIntervalMs`)
  * - `memory`: InMemoryBaseStore for development and testing (no database required),
  *   optionally bounded by `maxRecords` / `ttlMs`
+ *
+ * `@langchain/langgraph-checkpoint-postgres` is an optional peer dependency:
+ * it is loaded lazily on the `postgres` branch only, so memory-only consumers
+ * can import this module without it installed.
  */
-import { PostgresStore } from '@langchain/langgraph-checkpoint-postgres/store'
+import type * as PostgresStoreModule from '@langchain/langgraph-checkpoint-postgres/store'
 import type { BaseStore } from '@langchain/langgraph'
 import type { EmbeddingsInterface } from '@langchain/core/embeddings'
 import {
@@ -301,11 +305,35 @@ class InMemoryBaseStore {
   }
 }
 
+const POSTGRES_STORE_PACKAGE = '@langchain/langgraph-checkpoint-postgres'
+
+/**
+ * Load the Postgres store only when the postgres branch runs, so importing
+ * `@dzupagent/memory` never evaluates the Postgres store (or its `pg` driver)
+ * for memory-only consumers.
+ */
+async function loadPostgresStore(): Promise<typeof PostgresStoreModule.PostgresStore> {
+  try {
+    const mod = (await import(
+      '@langchain/langgraph-checkpoint-postgres/store'
+    )) as typeof PostgresStoreModule
+    return mod.PostgresStore
+  } catch (cause) {
+    throw new Error(
+      `postgres store requires the optional package "${POSTGRES_STORE_PACKAGE}"; install it to use type "postgres"`,
+      { cause },
+    )
+  }
+}
+
 /**
  * Create and initialize a LangGraph store.
  *
  * For postgres: requires `connectionString`. Calls `setup()` to ensure tables exist.
- * For memory: returns an InMemoryBaseStore (no database required).
+ * The optional `@langchain/langgraph-checkpoint-postgres` package is loaded lazily
+ * on this branch only.
+ * For memory: returns an InMemoryBaseStore (no database required); works without
+ * the Postgres package installed.
  */
 export async function createStore(config: StoreConfig): Promise<BaseStore> {
   validateGrowthLimits(config)
@@ -338,6 +366,7 @@ export async function createStore(config: StoreConfig): Promise<BaseStore> {
             ...(ttlConfig ? { ttl: ttlConfig } : {}),
           }
         : undefined
+    const PostgresStore = await loadPostgresStore()
     const store = PostgresStore.fromConnString(config.connectionString, options)
     await store.setup()
     return attachMemoryStoreCapabilities(store as BaseStore, config.capabilities)
