@@ -3,7 +3,7 @@
   "packet": "MEM-P000",
   "sourceIdentity": {
     "kind": "content-digest-set",
-    "digest": "sha256:5dbce2793025a850568705a174e19b8ae4c9a86589f9ce216bde258ccc483836",
+    "digest": "sha256:909845ef690e22a1f0aa99be71fc3982ef2a68468ba72e59901985cf68909f52",
     "inputs": [
       {
         "path": "config/memory-api-census.v1.json",
@@ -176,7 +176,7 @@
       },
       {
         "path": "packages/memory/package.json",
-        "sha256": "sha256:a6caf4e44d2d506220ff11ffd568dcb20905141da90b70163d1e87191973a1f6"
+        "sha256": "sha256:9fde59d4b2243bc94f17b036042ebb3707959b9cde7d04ae24e03c44cf56bafa"
       },
       {
         "path": "packages/memory/src/__tests__/in-memory-client.test.ts",
@@ -504,7 +504,7 @@
       },
       {
         "path": "packages/memory/src/service/snapshot.ts",
-        "sha256": "sha256:dd16c7388e6cd4be3fd85e5d749b066d4175220de835f318b2f1066832a05584"
+        "sha256": "sha256:1b02433eca3ef602dd10d8731bf3797b61a929367b9371aaedd2163b6edf2447"
       },
       {
         "path": "packages/memory/src/service/types.ts",
