@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentCard, SendMessageRequest, Task, TaskStatusUpdateEvent, taskStateToJSON } from '@a2a-js/sdk'
 import {
-  AgentEvent, DefaultExecutionEventBusManager, DefaultRequestHandler, InMemoryTaskStore, RequestContext, ServerCallContext,
-  type AgentExecutionEvent, type AgentExecutor, type ExecutionEventBus, type TaskStore,
+  AgentEvent, DefaultExecutionEventBusManager, DefaultRequestHandler, InMemoryTaskStore, ServerCallContext,
+  type AgentExecutionEvent, type AgentExecutor, type ExecutionEventBus, type RequestContext, type TaskStore,
 } from '@a2a-js/sdk/server'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -107,10 +107,6 @@ const fixture = (id: string, state: string, contextId = `ctx-${id}`) => Task.fro
   status: { state, timestamp: '2026-11-28T10:11:12.345Z', message: { messageId: `status-${id}`, role: 'ROLE_AGENT', parts: [{ text: 'fixture', mediaType: 'text/plain' }] } },
   history: [{ messageId: `user-${id}`, role: 'ROLE_USER', taskId: id, contextId, parts: [{ text: 'first input', mediaType: 'text/plain' }] }],
 })
-const isTerminalEvent = (event: AgentExecutionEvent): boolean => {
-  const state = event.kind === 'statusUpdate' ? event.data.status?.state : event.kind === 'task' ? event.data.status?.state : undefined
-  return state !== undefined && ['TASK_STATE_COMPLETED', 'TASK_STATE_FAILED', 'TASK_STATE_CANCELED', 'TASK_STATE_REJECTED'].includes(taskStateToJSON(state))
-}
 const stateOfEvent = (event: AgentExecutionEvent): string | undefined => {
   const state = event.kind === 'statusUpdate' ? event.data.status?.state : event.kind === 'task' ? event.data.status?.state : undefined
   return state === undefined ? undefined : taskStateToJSON(state)
