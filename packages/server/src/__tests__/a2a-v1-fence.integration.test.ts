@@ -2031,6 +2031,35 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(await audit(id)).toEqual([])
     })
 
+    it.each(['TASK_STATE_FAILED', 'TASK_STATE_COMPLETED', 'TASK_STATE_REJECTED'])('%s from a continuation the cancel created, running after the cancel request answered, is still cancel-origin and never commits', async (state) => {
+      const a = await host('A')
+      const id = `rlt-${state.slice(11, 14).toLowerCase()}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      const ownEnd = gateOf()
+      a.script.run = async (call) => { await ownEnd.promise; call.bus.publish(statusEvent(id, call.rc.contextId, 'TASK_STATE_COMPLETED', 'own-result')) }
+      const later = gateOf()
+      const published = gateOf()
+      a.script.cancel = async (taskId, view) => {
+        const call = a.script.calls[0]!
+        // Registered inside the cancel scope, run after the cancel request has finished.
+        void later.promise.then(() => { call.bus.publish(statusEvent(id, call.rc.contextId, state, 'late-continuation')); published.open() })
+        view.publish(statusEvent(taskId, `ctx-${taskId}`, state, 'on-view'))
+      }
+      a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
+      const live = send(a, ctx(), { messageId: `${id}-n`, taskId: id })
+      const call = await a.script.nth(0)
+      expect(resultState(await cancel(a, ctx(), id))).toBe('TASK_STATE_WORKING')
+      later.open()
+      await published.promise
+      expect(call.events.map(textOfEvent)).not.toContain('late-continuation')
+      expect(await stateOf(id)).toBe('TASK_STATE_WORKING')
+      ownEnd.open()
+      expect(resultState(await live)).toBe('TASK_STATE_COMPLETED')
+      expect(await stateOf(id)).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
+      expect(await audit(id)).toEqual([])
+    })
+
     it('a non-terminal status (INPUT_REQUIRED) through the retained bus inside a cancel scope never reaches the lane: the dispatch mark is not erased, and a death after it is recovered', async () => {
       const a = await host('A')
       const c = await host('C')

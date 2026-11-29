@@ -443,8 +443,9 @@ class Hub {
 /** L1: one lane per send request. L2: its events reach its own listeners, and, once its request has begun, the resubscribers and cancel views bound to its key. */
 /**
  * The cancel-origin rule (fence mode, one helper for every publication point). A publication is cancel-origin when it is made on a
- * cancel view, or on a lane of a task whose cancel is in flight from inside that cancel's async scope: the host's cancelTask and
- * port calls, everything they call synchronously or after an await, and the listeners and timers they trigger or create. A
+ * cancel view, or on any lane from inside a cancel's async scope: the host's cancelTask and port calls, everything they call
+ * synchronously or after an await, the listeners they trigger, and the timers and continuations they create, even ones that run
+ * after the cancel request ended. A
  * cancel-origin CANCELED follows the fenced CANCELED path (its own queue; from a view also the claimed lane; the store decides it
  * under the task lock). Any other cancel-origin terminal is delivered nowhere (a view also ends its own drain), and a cancel-origin
  * non-terminal event reaches a view's own queue only (saved without a key, so R-STATE refuses a state change), never a lane.
@@ -460,20 +461,19 @@ function cancelOriginVerdict(event: AgentExecutionEvent, onLane: boolean): "deli
 class Lane extends Endpoint {
   /** The executor returned and L4 kept the lane on an interrupted state. */
   kept = false;
-  private readonly cancelKey: string | undefined;
-  constructor(hub: Hub, private readonly context: ServerCallContext | undefined, taskId: string) {
-    super(hub);
-    let key: string | undefined;
-    try { key = context ? cancelKey(context, taskId) : undefined; } catch { key = undefined; }
-    this.cancelKey = key;
-  }
+  constructor(hub: Hub, private readonly context: ServerCallContext | undefined) { super(hub); }
   begunKey(): string | undefined {
     const key = this.context?.state.get(BEGUN_OPERATION_KEY_STATE);
     return typeof key === "string" ? key : undefined;
   }
-  /** Inside the async scope of a cancel of this lane's task (CF-CODE-R2-01): decided at publication, whichever bus object was used. */
+  /**
+   * Inside a cancel's async scope (CF-CODE-R2-01), decided at publication whichever bus object was used. Not narrowed to a cancel
+   * still in flight: a timer or continuation the cancel created keeps its scope after the cancel request ended, and is still
+   * cancel-origin. The cost: an execution whose work a cancel callback drives (even of another task) is not heard on its lane;
+   * the receipted inspect or recovery decides it.
+   */
   private cancelOrigin(): boolean {
-    return cancelScope.getStore() === true && this.cancelKey !== undefined && isCancelInFlight(this.cancelKey);
+    return cancelScope.getStore() === true;
   }
   publish(event: AgentExecutionEvent): void {
     if (this.cancelOrigin() && cancelOriginVerdict(event, true) !== "deliver") return;
@@ -515,7 +515,7 @@ class LaneEventBusManager implements ExecutionEventBusManager {
     const key = this.key(taskId, context);
     let hub = this.hubs.get(key);
     if (!hub) { hub = new Hub(); this.hubs.set(key, hub); }
-    const lane = new Lane(hub, context, taskId);
+    const lane = new Lane(hub, context);
     hub.lanes.add(lane);
     return lane;
   }
