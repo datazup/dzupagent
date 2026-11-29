@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import {
   booleanValue,
   digestValue,
@@ -46,6 +48,49 @@ const SNAPSHOT_LIMITS = {
   maxTotalStringBytes: 2 * 1024 * 1024,
 } as const
 
+/*
+ * Decode reuse. A successful decode is a pure function of the safe-JSON
+ * snapshot of its input, and every write used to decode the whole stored
+ * snapshot several times (adapter load, service load, seal, store outcome),
+ * re-validating and re-digesting the full history each time. Reuse is
+ * therefore keyed on content, never on trust in a caller's object:
+ * - identity: an output this module returned (deep-frozen, built here) is
+ *   returned as is;
+ * - content: the sha256 of the exact, order-preserving JSON of the input's
+ *   safe snapshot (taken exactly as before) selects an earlier output of the
+ *   same content. A mutated or foreign object has other content and is decoded
+ *   and validated in full. Failures are never cached. Bounded, least recently
+ *   used first out.
+ */
+const DECODED_SNAPSHOT_CACHE_LIMIT = 16
+const decodedSnapshots = new WeakSet<object>()
+const decodedSnapshotsByContent = new Map<string, InternalMemoryServiceSnapshotV1>()
+
+function decodedSnapshotContentKey(json: SafeJson): string {
+  return createHash('sha256').update(JSON.stringify(json)).digest('hex')
+}
+
+function cachedDecodedSnapshot(key: string): InternalMemoryServiceSnapshotV1 | undefined {
+  const cached = decodedSnapshotsByContent.get(key)
+  if (cached !== undefined) {
+    decodedSnapshotsByContent.delete(key)
+    decodedSnapshotsByContent.set(key, cached)
+  }
+  return cached
+}
+
+function rememberDecodedSnapshot(
+  key: string,
+  snapshot: InternalMemoryServiceSnapshotV1,
+): InternalMemoryServiceSnapshotV1 {
+  decodedSnapshots.add(snapshot)
+  decodedSnapshotsByContent.set(key, snapshot)
+  while (decodedSnapshotsByContent.size > DECODED_SNAPSHOT_CACHE_LIMIT) {
+    decodedSnapshotsByContent.delete(decodedSnapshotsByContent.keys().next().value!)
+  }
+  return snapshot
+}
+
 export function snapshotServiceJson(input: unknown): SafeJson {
   return snapshotSafeJson(input, SNAPSHOT_LIMITS)
 }
@@ -73,50 +118,62 @@ export function decodeMemoryScopeV1(input: unknown): MemoryScopeV1 {
 export function decodeMemoryServiceSnapshotV1(
   input: unknown,
 ): InternalMemoryServiceSnapshotV1 {
+  if (typeof input === 'object' && input !== null && decodedSnapshots.has(input)) {
+    return input as InternalMemoryServiceSnapshotV1
+  }
   return translateServiceError('invalid-state', () => {
-    const root = objectValue(snapshotServiceJson(input), [], [
-      'schema', 'scope', 'memoryId', 'generation', 'sequence', 'revision', 'head',
-      'records', 'events', 'receipts', 'checkpoints', 'tombstones',
-      'snapshotDigest',
-    ])
-    const schema = stringValue(root, 'schema', [])
-    if (schema !== 'datazup.memory.store-snapshot/v1') {
-      transitionFail('invalid-state', ['schema'])
-    }
-    const scope = decodeMemoryScopeV1(required(root, 'scope', []))
-    const memoryId = identifierValue(root, 'memoryId', [])
-    const generation = positiveInteger(root, 'generation', [])
-    const sequence = nonNegativeInteger(root, 'sequence', [])
-    const revision = positiveInteger(root, 'revision', [])
-    const head = decodeHead(required(root, 'head', []))
-    const records = decodeArray(root, 'records', 64, input => decodeMemoryRecordV1(input))
-    const events = decodeArray(root, 'events', 128, decodeMemoryEventV1)
-    const receipts = decodeArray(root, 'receipts', 128, decodeMemoryTransitionReceiptV1)
-    const checkpoints = decodeArray(root, 'checkpoints', 8, decodeCheckpoint)
-    const tombstones = decodeArray(root, 'tombstones', 32, decodeTombstone)
-    const snapshotDigest = digestValue(root, 'snapshotDigest', [])
-    const snapshot: InternalMemoryServiceSnapshotV1 = {
-      schema,
-      scope,
-      memoryId,
-      generation,
-      sequence,
-      revision,
-      head,
-      records,
-      events,
-      receipts,
-      checkpoints,
-      tombstones,
-      snapshotDigest,
-    }
-    validateSnapshot(snapshot)
-    const expectedDigest = digestServiceValue(snapshotWithoutDigest(snapshot))
-    if (snapshotDigest !== expectedDigest) transitionFail('stale-digest', ['snapshotDigest'])
-    return deepFreezeSafeJson(
-      snapshotServiceJson(snapshot),
-    ) as unknown as InternalMemoryServiceSnapshotV1
+    const json = snapshotServiceJson(input)
+    const contentKey = decodedSnapshotContentKey(json)
+    const cached = cachedDecodedSnapshot(contentKey)
+    if (cached !== undefined) return cached
+    return rememberDecodedSnapshot(contentKey, decodeServiceSnapshotJson(json))
   })
+}
+
+/** The full decode and validation of a snapshot's safe JSON (unchanged). */
+function decodeServiceSnapshotJson(json: SafeJson): InternalMemoryServiceSnapshotV1 {
+  const root = objectValue(json, [], [
+    'schema', 'scope', 'memoryId', 'generation', 'sequence', 'revision', 'head',
+    'records', 'events', 'receipts', 'checkpoints', 'tombstones',
+    'snapshotDigest',
+  ])
+  const schema = stringValue(root, 'schema', [])
+  if (schema !== 'datazup.memory.store-snapshot/v1') {
+    transitionFail('invalid-state', ['schema'])
+  }
+  const scope = decodeMemoryScopeV1(required(root, 'scope', []))
+  const memoryId = identifierValue(root, 'memoryId', [])
+  const generation = positiveInteger(root, 'generation', [])
+  const sequence = nonNegativeInteger(root, 'sequence', [])
+  const revision = positiveInteger(root, 'revision', [])
+  const head = decodeHead(required(root, 'head', []))
+  const records = decodeArray(root, 'records', 64, input => decodeMemoryRecordV1(input))
+  const events = decodeArray(root, 'events', 128, decodeMemoryEventV1)
+  const receipts = decodeArray(root, 'receipts', 128, decodeMemoryTransitionReceiptV1)
+  const checkpoints = decodeArray(root, 'checkpoints', 8, decodeCheckpoint)
+  const tombstones = decodeArray(root, 'tombstones', 32, decodeTombstone)
+  const snapshotDigest = digestValue(root, 'snapshotDigest', [])
+  const snapshot: InternalMemoryServiceSnapshotV1 = {
+    schema,
+    scope,
+    memoryId,
+    generation,
+    sequence,
+    revision,
+    head,
+    records,
+    events,
+    receipts,
+    checkpoints,
+    tombstones,
+    snapshotDigest,
+  }
+  validateSnapshot(snapshot)
+  const expectedDigest = digestServiceValue(snapshotWithoutDigest(snapshot))
+  if (snapshotDigest !== expectedDigest) transitionFail('stale-digest', ['snapshotDigest'])
+  return deepFreezeSafeJson(
+    snapshotServiceJson(snapshot),
+  ) as unknown as InternalMemoryServiceSnapshotV1
 }
 
 export function sealMemoryServiceSnapshotV1(
