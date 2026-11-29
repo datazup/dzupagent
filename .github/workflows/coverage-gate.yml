@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: coverage-gate-${{ github.ref }}
-  cancel-in-progress: true
+  group: coverage-gate-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   discover-packages:
