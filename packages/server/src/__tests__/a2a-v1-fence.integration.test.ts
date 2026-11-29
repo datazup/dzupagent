@@ -2031,6 +2031,35 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(await audit(id)).toEqual([])
     })
 
+    it('a non-terminal status (INPUT_REQUIRED) through the retained bus inside a cancel scope never reaches the lane: the dispatch mark is not erased, and a death after it is recovered', async () => {
+      const a = await host('A')
+      const c = await host('C')
+      await seedIdle(a, 'rnt', 'TASK_STATE_INPUT_REQUIRED')
+      const parked = gateOf()
+      a.script.run = async () => { await parked.promise }
+      a.script.cancel = async (taskId, view) => {
+        a.script.calls[0]!.bus.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_INPUT_REQUIRED', 'cancel-input'))
+        view.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_FAILED', 'on-view'))
+      }
+      a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
+      const cl = ctx()
+      const live = send(a, cl, { messageId: 'rnt-n', taskId: 'rnt' }).catch(() => ({}))
+      const call = await a.script.nth(0)
+      expect(await stateOf('rnt')).toBe('TASK_STATE_WORKING')
+      expect(resultState(await cancel(a, ctx(), 'rnt'))).toBe('TASK_STATE_WORKING')
+      expect(call.events.map(textOfEvent)).not.toContain('cancel-input')
+      // The lane's own queue processed everything it received (a barrier on that lane); the mark is still WORKING.
+      await drained(a, call, cl)
+      expect(await stateOf('rnt')).toBe('TASK_STATE_WORKING')
+      await kill(a)
+      parked.open()
+      await live
+      await expireClaim('rnt')
+      c.inspect = () => ({ status: 'stopped', receiptRef: digest('5') })
+      expect((await scan(c.recovery)).map((row) => row.outcome)).toEqual(['canceled'])
+      expect(await stateOf('rnt')).toBe('TASK_STATE_CANCELED')
+    })
+
     it('after the claim expired and generation B began, a terminal through the claimed execution\'s retained bus never reaches the store: dropped at publication, and refused by the store (an older key while B holds its lock)', async () => {
       const a = await host('A')
       await seedIdle(a, 'rob', 'TASK_STATE_WORKING')
