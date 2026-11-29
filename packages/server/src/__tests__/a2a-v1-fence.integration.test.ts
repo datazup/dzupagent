@@ -20,7 +20,7 @@ import {
   createA2AV1Recovery, type A2AV1ExecutionFence, type A2AV1ExecutionHandle, type A2AV1FenceSession, type A2AV1Recovery,
 } from '../a2a/v1/operation-store.js'
 import { applyLateResult, recoverOrphanedA2AV1Tasks } from '../a2a/v1/recovery-scanner.js'
-import { EXECUTION_LOCK_CLASS, TASK_LOCK_SEED, executionLockKey, operationKeyFor, taskLockKey, type A2AExecutionPort, type InspectRequest } from '../a2a/v1/recovery-port.js'
+import { EXECUTION_LOCK_CLASS, OperationRefusedError, TASK_LOCK_SEED, executionLockKey, operationKeyFor, taskLockKey, type A2AExecutionPort, type InspectRequest } from '../a2a/v1/recovery-port.js'
 import type { DrizzleStoreDatabase } from '../persistence/drizzle-store-types.js'
 import { requireIntegration } from './helpers/require-integration.js'
 
@@ -2250,17 +2250,17 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await kill(a)
     })
 
-    it('a fault at the execution-lock statement on top of a colliding grant the session already holds (CFD-07): the session is retired, the earlier grant is not released', async () => {
+    it('a begin over a colliding grant the session already holds (CFD-07) never reaches the lock statement (CF-CODE-R3-01): refused, the earlier grant untouched and released exactly once', async () => {
       const [x, y] = await findCollision('ry-')
       const a = await host('A')
       const live = await seedLive(a, x, 'TASK_STATE_WORKING')
-      a.fence.failStatement(/pg_advisory_lock\(/u, 'after')
-      await expect(a.recovery.begin(ctx(), y, `${y}-1`)).rejects.toBeDefined()
-      expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED', 'A2A_FENCE_BEGIN_FAILED'])
+      const lockStatements = a.fence.log.filter((text) => /pg_advisory_lock\(/u.test(text)).length
+      await expect(a.recovery.begin(ctx(), y, `${y}-1`)).rejects.toBeInstanceOf(OperationRefusedError)
+      expect(a.fence.log.filter((text) => /pg_advisory_lock\(/u.test(text))).toHaveLength(lockStatements)
+      expect(a.fence.errors).toEqual([])
       expect(await holders(x)).toEqual([a.pid])
       expect(await ops(y)).toEqual([])
-      expect(await a.recovery.releaseExecution(live.execution!)).toBe(false)
-      await kill(a)
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(true)
       expect(await sessionGrants(a.pid)).toBe(0)
     })
   })
@@ -2284,6 +2284,129 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(await holders('rq-other')).toEqual([])
       expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED'])
       await kill(a)
+    })
+  })
+
+  describe('CF-CODE-R3-01: a session never holds one execution tag twice, so no observation of its own grants is ambiguous', () => {
+    /** Grants of one tag held by one backend (pg_locks shows a re-entrant grant once; the count is proven by releases). */
+    const tagHeldBy = async (pid: number, operationKey: string) => (await primary.query(
+      `select count(*)::int as n from pg_locks where locktype = 'advisory' and granted and objsubid = 2 and classid = $3::int::oid and pid = $1
+         and objid = (hashtext($2)::bigint & 4294967295)::oid`, [pid, executionLockKey(operationKey), EXECUTION_LOCK_CLASS],
+    )).rows[0].n as number
+
+    it('a begin whose key collides with a grant this session holds is refused before any acquisition; X keeps exactly one grant; Y is not stranded and begins after X released', async () => {
+      const [x, y] = await findCollision('r3a-')
+      const a = await host('A')
+      const c = await host('C')
+      const xLive = await seedLive(a, x, 'TASK_STATE_WORKING')
+      const yKey = operationKeyFor(TENANT, ownerKey, y, 1)
+      // Y's first message on the session holding X's colliding grant: refused like R-ONE, no row, no grant added.
+      const refused = await a.recovery.begin(ctx(), y, `${y}-1`).then(() => 'begun', (error: unknown) => error)
+      expect(refused).toBeInstanceOf(OperationRefusedError)
+      expect(await ops(y)).toEqual([])
+      expect(a.fence.errors).toEqual([])
+      // X's handle releases exactly once and that one release empties the tag: the count was one.
+      expect(await a.recovery.releaseExecution(xLive.execution!)).toBe(true)
+      expect(await tagHeldBy(a.pid, yKey)).toBe(0)
+      expect(await a.recovery.releaseExecution(xLive.execution!)).toBe(false)
+      // After X released, Y begins with the same message and is the only holder.
+      const yBegun = await a.recovery.begin(ctx(), y, `${y}-1`)
+      expect(yBegun.operationKey).toBe(yKey)
+      expect(await holders(y)).toEqual([a.pid])
+      expect(await a.recovery.releaseExecution(yBegun.execution!)).toBe(true)
+      expect(await sessionGrants(a.pid)).toBe(0)
+      // Nothing was left outstanding by the refusal: only X's and Y's own orphans are selected, both recoverable.
+      const results = await scan(c.recovery)
+      expect(results.map((row) => row.operationKey).sort()).toEqual([xLive.operationKey, yKey].sort())
+    })
+
+    it('an after-effect unlock failure on X followed by a retry leaves no grant and never touches another execution\'s grant (Y begins on the session only after X released)', async () => {
+      const [x, y] = await findCollision('r3b-')
+      const a = await host('A')
+      const xLive = await seedLive(a, x, 'TASK_STATE_WORKING')
+      // The colliding begin is refused, so X's tag has one grant on this session.
+      await expect(a.recovery.begin(ctx(), y, `${y}-1`)).rejects.toBeInstanceOf(OperationRefusedError)
+      // X's unlock takes effect and then reports an error: the own-session check is exact (nothing else holds the tag here).
+      a.fence.failStatement(/pg_advisory_unlock\(/u, 'after')
+      expect(await a.recovery.releaseExecution(xLive.execution!)).toBe(true)
+      expect(a.fence.errors).toEqual([])
+      expect(await sessionGrants(a.pid)).toBe(0)
+      // Y, begun afterwards, stays protected until its own release: X's spent handle cannot touch it.
+      const yBegun = await a.recovery.begin(ctx(), y, `${y}-1`)
+      expect(await a.recovery.releaseExecution(xLive.execution!)).toBe(false)
+      expect(await holders(y)).toEqual([a.pid])
+      expect(await a.recovery.releaseExecution(yBegun.execution!)).toBe(true)
+      expect(await sessionGrants(a.pid)).toBe(0)
+    })
+
+    it('the same collision across two fence sessions is false liveness only: Y\'s begin on host B waits and times out, adds nothing, and succeeds after X released', async () => {
+      const [x, y] = await findCollision('r3c-')
+      const a = await host('A')
+      const b = await host('B', { lockTimeoutMs: 300 })
+      const xLive = await seedLive(a, x, 'TASK_STATE_WORKING')
+      await expect(b.recovery.begin(ctx(), y, `${y}-1`)).rejects.toBeDefined()
+      expect(b.fence.errors).toEqual(['A2A_FENCE_BEGIN_TIMEOUT'])
+      expect(await ops(y)).toEqual([])
+      expect(await sessionGrants(b.pid)).toBe(0)
+      expect(await holders(x)).toEqual([a.pid])
+      expect(await a.recovery.releaseExecution(xLive.execution!)).toBe(true)
+      const yBegun = await b.recovery.begin(ctx(), y, `${y}-1`)
+      expect(await holders(y)).toEqual([b.pid])
+      expect(await b.recovery.releaseExecution(yBegun.execution!)).toBe(true)
+    })
+
+    it('through the SDK: a follow-up to a stored task whose next key collides with a live grant on this host is answered with the stored task, not executed; after X released it executes', async () => {
+      const [x, y] = await findCollision('r3d-')
+      const a = await host('A')
+      const xLive = await seedLive(a, x, 'TASK_STATE_WORKING')
+      // A stored task without an operation row (written before any execution), so its next key is generation 1.
+      await a.store.inner.save(fixture(y, 'TASK_STATE_INPUT_REQUIRED'), ctx())
+      const refused = await send(a, ctx(), { messageId: `${y}-f1`, taskId: y })
+      expect(resultState(refused)).toBe('TASK_STATE_INPUT_REQUIRED')
+      expect(a.script.calls).toHaveLength(0)
+      expect(await ops(y)).toEqual([])
+      expect(await stateOf(y)).toBe('TASK_STATE_INPUT_REQUIRED')
+      expect(await a.recovery.releaseExecution(xLive.execution!)).toBe(true)
+      const executed = await send(a, ctx(), { messageId: `${y}-f2`, taskId: y })
+      expect(resultState(executed)).toBe('TASK_STATE_COMPLETED')
+      const call = a.script.calls[0]!
+      expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
+      expect(await sessionGrants(a.pid)).toBe(0)
+    })
+  })
+
+  describe('CF-CODE-R3-02: a rejected BEGIN bypasses the driver\'s ROLLBACK; the carrier probes the session', () => {
+    it.each(['unsent', 'after'] as const)('(%s) BEGIN of a fenced begin: without effect the session is idle and the retry works; with effect the open transaction retires the session', async (mode) => {
+      const a = await host('A')
+      const id = `rbg-${mode}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      a.fence.failStatement(/^begin$/iu, mode)
+      await expect(a.recovery.begin(ctx(), id, `${id}-2`)).rejects.toBeDefined()
+      expect(await sessionGrants(a.pid)).toBe(0)
+      if (mode === 'unsent') {
+        expect(a.fence.errors).toEqual(['A2A_FENCE_BEGIN_FAILED'])
+        const retry = await a.recovery.begin(ctx(), id, `${id}-2`)
+        expect(await a.recovery.releaseExecution(retry.execution!)).toBe(true)
+      } else {
+        expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED', 'A2A_FENCE_BEGIN_FAILED'])
+        await expect(a.recovery.begin(ctx(), id, `${id}-3`)).rejects.toBeDefined()
+        await kill(a)
+      }
+    })
+
+    it.each(['unsent', 'after'] as const)('(%s) BEGIN of a fenced store transaction: without effect nothing is retired; with effect the session is retired', async (mode) => {
+      const a = await host('A')
+      const id = `rbs-${mode}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      a.fence.failStatement(/^begin$/iu, mode)
+      await expect(a.store.inner.save(fixture(id, 'TASK_STATE_WORKING'), ctx())).rejects.toBeDefined()
+      if (mode === 'unsent') {
+        expect(a.fence.errors).toEqual([])
+        await a.store.inner.save(fixture(id, 'TASK_STATE_WORKING'), ctx())
+      } else {
+        expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED'])
+        await kill(a)
+      }
     })
   })
 
