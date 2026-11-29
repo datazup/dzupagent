@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { sql, type SQL } from 'drizzle-orm'
 
 /**
  * A2A-M3-RECOVERY-20261111-R1 (admission 972a4583): the read-only inspect port and the pure rules built on it.
@@ -9,6 +10,63 @@ import { createHash } from 'node:crypto'
 export class OperationRefusedError extends Error {
   constructor() { super('A2A v1 operation refused') }
 }
+
+/**
+ * A fenced `begin` failed without being refused (lock timeout, fence session error), or a release could not be completed. A failed
+ * begin is handled like a refusal: the executor is not invoked (DES 1.3, `safeExecutor` row). Usually nothing committed; but a
+ * COMMIT that took effect and then reported an error, or never answered, may have committed the operation row and the dispatch
+ * mark: the carrier then removes this attempt's execution lock by reconciling from the session or retires the session (the host
+ * drops it), and recovery selects the committed row. Codes: A2A_FENCE_BEGIN_TIMEOUT and A2A_FENCE_BEGIN_FAILED (begin),
+ * A2A_FENCE_RELEASE_FAILED (an unlock did not take effect; the handle stays usable), A2A_FENCE_SESSION_RETIRED (an effect could not
+ * be confirmed; the session must be dropped).
+ */
+export class ExecutionFenceError extends OperationRefusedError {
+  constructor(readonly code: 'A2A_FENCE_BEGIN_TIMEOUT' | 'A2A_FENCE_BEGIN_FAILED' | 'A2A_FENCE_RELEASE_FAILED' | 'A2A_FENCE_SESSION_RETIRED') { super() }
+}
+
+/**
+ * Carrier fence (A2A-CARRIER-FENCE-CODE-USER1-20261128-R1, DES 1.2): the first key of every execution lock, in the two-int advisory
+ * form, so execution locks never share a lock tag with a one-bigint lock (the task lock and every consumer lock found are bigint).
+ */
+export const EXECUTION_LOCK_CLASS = 4121956
+export const executionLockKey = (operationKey: string): string => `a2a:v1:exec:${operationKey}`
+/** `context.state` key set by `safeExecutor` once this request's own `begin` committed (R-STATE reads it in `save`). */
+export const BEGUN_OPERATION_KEY_STATE = 'dzup.a2a.begunOperationKey'
+const EXECUTION_KEY_PREFIX = executionLockKey('')
+
+// Built lazily like the recovery predicates: modules that mock drizzle-orm must not fail at import time.
+const lockClass = (): SQL => sql.raw(String(EXECUTION_LOCK_CLASS))
+const granted = (key: SQL): SQL => sql`exists (select 1 from pg_locks "xl" where "xl"."locktype" = 'advisory' and "xl"."granted"
+  and "xl"."objsubid" = 2 and "xl"."database" = (select "oid" from pg_database where "datname" = current_database())
+  and "xl"."classid" = ${lockClass()}::oid and "xl"."objid" = (hashtext(${key})::bigint & 4294967295)::oid)`
+
+/** LIVE(task) of DES 1.2: some generation of the task has a granted execution lock (any session, the own one included). */
+export const liveTask = (tenantId: SQL, ownerKey: SQL, taskId: SQL): SQL => sql`exists (select 1 from "a2a_v1_operations" "xg"
+  where "xg"."tenant_id" = ${tenantId} and "xg"."owner_key" = ${ownerKey} and "xg"."task_id" = ${taskId}
+    and ${granted(sql`${EXECUTION_KEY_PREFIX} || "xg"."operation_key"`)})`
+/** LIVE restricted to one operation key (R-STATE). */
+export const liveKey = (operationKey: string): SQL => granted(sql`${executionLockKey(operationKey)}`)
+export const executionLock = (operationKey: string): SQL => sql`pg_advisory_lock(${lockClass()}, hashtext(${executionLockKey(operationKey)}))`
+export const executionUnlock = (operationKey: string): SQL => sql`pg_advisory_unlock(${lockClass()}, hashtext(${executionLockKey(operationKey)}))`
+/**
+ * After a failed transaction on the fence session (CF-CODE-R2-02): true only when the session is provably outside any transaction.
+ * In autocommit a statement is the first command of its own transaction, so now() equals statement_timestamp(); inside a transaction
+ * left open (a ROLLBACK that did not run) they differ, and inside an aborted one the probe itself fails.
+ */
+export async function fenceSessionIdle(session: { select(selection?: unknown): { from(source: unknown): PromiseLike<unknown[]> } }): Promise<boolean> {
+  try {
+    const rows = await session.select({ idle: sql`now() = statement_timestamp()` }).from(sql`(select 1) as "lk"`)
+    return (rows[0] as { idle?: unknown } | undefined)?.idle === true
+  } catch {
+    return false
+  }
+}
+
+/** Whether THIS session still holds the key's execution lock (used to confirm an unlock whose statement reported an error). */
+export const executionHeldHere = (operationKey: string): SQL => sql`exists (select 1 from pg_locks "xh" where "xh"."pid" = pg_backend_pid()
+  and "xh"."locktype" = 'advisory' and "xh"."granted" and "xh"."objsubid" = 2
+  and "xh"."database" = (select "oid" from pg_database where "datname" = current_database())
+  and "xh"."classid" = ${lockClass()}::oid and "xh"."objid" = (hashtext(${executionLockKey(operationKey)})::bigint & 4294967295)::oid)`
 
 export const RECOVERY_REQUIRED_TEXT = 'Recovery required; the operator is informed'
 export const CANCEL_REFUSED_TEXT = 'Task cannot be canceled while recovery is pending'
