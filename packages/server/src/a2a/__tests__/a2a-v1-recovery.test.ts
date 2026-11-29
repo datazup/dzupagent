@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { AgentCard } from '@a2a-js/sdk'
 import {
-  CANCELED_TEXT, CANCEL_REFUSED_TEXT, RECOVERY_DEFAULTS, RECOVERY_REQUIRED_TEXT, cancelGuardRefuses, isDispatchOutstanding, operationKeyFor, parseInspectAnswer, parseTextParts,
-  shouldProjectRecovery, type OperationView,
+  CANCELED_TEXT, CANCEL_REFUSED_TEXT, EXECUTION_LOCK_CLASS, RECOVERY_DEFAULTS, RECOVERY_REQUIRED_TEXT, TASK_LOCK_SEED, cancelGuardRefuses, executionLockKey,
+  isDispatchOutstanding, operationKeyFor, parseInspectAnswer, parseTextParts, shouldProjectRecovery, type OperationView,
 } from '../v1/recovery-port.js'
+import { createA2AV1Recovery, type A2AV1ExecutionFence, type A2AV1ExecutionHandle } from '../v1/operation-store.js'
+import { createDrizzleA2AV1TaskStore } from '../v1/drizzle-task-store.js'
+import { createA2AV1Handler } from '../v1/request-handler.js'
+import type { DrizzleStoreDatabase } from '../../persistence/drizzle-store-types.js'
 
 // A2A-M3-RECOVERY-20261111-R1 admission 972a4583. Pure logic only (the fake covers answer validation, projection and
 // key format); every predicate that needs a database is proven by the real-Postgres suite.
@@ -154,5 +159,46 @@ describe('A2A M3b cancel propagation: port answer kind, projection, guard and de
   it('C12 the shared defaults and the fixed cancel text', () => {
     expect(RECOVERY_DEFAULTS).toEqual({ minAgeMs: 60_000, claimTtlMs: 300_000, inspectTimeoutMs: 10_000 })
     expect(CANCELED_TEXT).toBe('Task was canceled')
+  })
+})
+
+// A2A-CARRIER-FENCE-CODE-USER1-20261128-R1 step 2: the opt-in fence's configuration rules (DES 3.1); its behaviour is proven by
+// a2a-v1-fence.integration.test.ts on real PostgreSQL.
+describe('A2A carrier execution fence: options and wiring (pure logic)', () => {
+  const pooled = () => ({ transaction: async () => undefined, $client: { totalCount: 0 } }) as unknown as DrizzleStoreDatabase
+  const fence: A2AV1ExecutionFence = { exclusive: async () => { throw new Error('not used') } }
+  const port = { inspect: () => undefined }
+  const card = AgentCard.fromJSON({ name: 'fence-unit', defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain'] })
+  const executor = { async execute() {}, async cancelTask() {} }
+
+  it('the execution lock class is a fixed positive int4 apart from the task-lock seed, and the key is prefixed', () => {
+    expect(Number.isInteger(EXECUTION_LOCK_CLASS) && EXECUTION_LOCK_CLASS > 0 && EXECUTION_LOCK_CLASS <= 2 ** 31 - 1).toBe(true)
+    expect(EXECUTION_LOCK_CLASS).not.toBe(TASK_LOCK_SEED)
+    expect(executionLockKey('a2a:v1:abc:1')).toBe('a2a:v1:exec:a2a:v1:abc:1')
+  })
+
+  it('a fence needs a port, and lockTimeoutMs must be a positive integer', () => {
+    expect(() => createA2AV1Recovery(pooled(), { fence })).toThrow(/port/u)
+    expect(() => createA2AV1Recovery(pooled(), { fence: { ...fence, lockTimeoutMs: 0 }, port })).toThrow(/lockTimeoutMs/u)
+    expect(() => createA2AV1Recovery(pooled(), { fence: { ...fence, lockTimeoutMs: 1.5 }, port })).toThrow(/lockTimeoutMs/u)
+    expect(createA2AV1Recovery(pooled(), { fence, port }).fenced).toBe(true)
+    expect(createA2AV1Recovery(pooled(), { port }).fenced).toBe(false)
+  })
+
+  it('a fenced store needs the hold-back; the handler refuses a fenced recovery whose store is not bound to the same fence', () => {
+    const recovery = createA2AV1Recovery(pooled(), { fence, port })
+    expect(() => createDrizzleA2AV1TaskStore(pooled(), { fence: recovery })).toThrow(/hold-back/u)
+    const unbound = createDrizzleA2AV1TaskStore(pooled(), { cancelHoldBack: true })
+    expect(() => createA2AV1Handler({ agentCard: card, executor, taskStore: unbound, recovery })).toThrow(/fence/u)
+    const other = createDrizzleA2AV1TaskStore(pooled(), { cancelHoldBack: true, fence: createA2AV1Recovery(pooled(), { fence, port }) })
+    expect(() => createA2AV1Handler({ agentCard: card, executor, taskStore: other, recovery })).toThrow(/fence/u)
+    const bound = createDrizzleA2AV1TaskStore(pooled(), { cancelHoldBack: true, fence: recovery, fenceSession: fence })
+    expect(() => createA2AV1Handler({ agentCard: card, executor, taskStore: bound, recovery })).not.toThrow()
+  })
+
+  it('a handle is one-shot and owned: an unknown handle, or any handle of an unfenced instance, releases nothing', async () => {
+    const forged = { kind: 'a2a.v1.execution' } as unknown as A2AV1ExecutionHandle
+    expect(await createA2AV1Recovery(pooled(), { fence, port }).releaseExecution(forged)).toBe(false)
+    expect(await createA2AV1Recovery(pooled(), {}).releaseExecution(forged)).toBe(false)
   })
 })
