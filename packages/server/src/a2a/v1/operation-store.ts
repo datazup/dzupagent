@@ -162,7 +162,7 @@ const one = (): SQL => sql`(select 1) as "lk"`
 /** `not_held`: the unlock ran and this session held no such lock. `held`: it did not take effect. `unknown`: it cannot be confirmed. */
 type UnlockOutcome = 'released' | 'not_held' | 'held' | 'unknown'
 /** A fenced begin's effects on the session, each recorded before the statement that may cause it. */
-interface Attempt { key?: string; heldBefore?: boolean; acquired?: boolean }
+interface Attempt { key?: string }
 const lockTimedOut = (error: unknown): boolean => {
   const e = error as { code?: unknown; cause?: { code?: unknown } } | undefined
   return e?.code === '55P03' || e?.cause?.code === '55P03'
@@ -362,11 +362,13 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
               state: 'TASK_STATE_WORKING', statusTimestamp: now, updatedAt: now,
               task: sql`jsonb_set(${a2aV1Tasks.task}, '{status}', jsonb_build_object('state', 'TASK_STATE_WORKING', 'timestamp', ${now.toISOString()}::text))`,
             }).where(and(task, notInArray(a2aV1Tasks.state, [...TERMINAL_TASK_STATES, 'TASK_STATE_SUBMITTED', 'TASK_STATE_WORKING'])))
+            // One grant per execution tag per session (CF-CODE-R3-01): a key whose tag this session already holds (a 32-bit collision with
+            // another live execution here) is refused before any acquisition, like R-ONE. With at most one grant per tag, this session's
+            // own pg_locks decides exactly whether a grant exists, so no later check can mistake another execution's grant for this one.
             const before = await tx.select({ held: executionHeldHere(result.operationKey) }).from(one())
-            attempt.heldBefore = (before[0] as { held?: unknown } | undefined)?.held === true
+            if ((before[0] as { held?: unknown } | undefined)?.held === true) throw new OperationRefusedError()
             attempt.key = result.operationKey
             await tx.select({ locked: executionLock(result.operationKey) }).from(one())
-            attempt.acquired = true
             return result
           })
         } catch (error) {
@@ -439,13 +441,7 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
     if (!(await fenceSessionIdle(session))) return this.retire(fence)
     const key = attempt.key
     if (key === undefined) return
-    if (attempt.heldBefore === true) {
-      // On top of a grant this session already held (a colliding key), pg_locks cannot show whether a count was added: release
-      // exactly the acquisition whose statement confirmed it, never the earlier grant.
-      if (attempt.acquired !== true) return this.retire(fence)
-      if ((await this.unlockConfirmed(session, key)) !== 'released') this.retire(fence)
-      return
-    }
+    // The tag was not held before the lock statement (a held tag is refused), so a grant seen now is this attempt's own.
     let held = await this.heldHere(session, key)
     for (let unlocks = 0; held === 'held' && unlocks < 2; unlocks++) {
       await this.unlockConfirmed(session, key)
@@ -473,7 +469,8 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
 
   /**
    * One unlock inside the caller's fence turn. If the statement reports an error, the session's own pg_locks decides whether the
-   * grant is still held (no other turn can run in between); if that check fails too, the outcome is unknown.
+   * grant is still held (no other turn can run in between); if that check fails too, the outcome is unknown. The check is exact only
+   * because a session never holds one execution tag twice (beginFenced refuses a held tag): a grant it sees is this key's only one.
    */
   private async unlockConfirmed(session: A2AV1FenceSession, key: string): Promise<UnlockOutcome> {
     try {
