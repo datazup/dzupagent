@@ -12,8 +12,13 @@ export class OperationRefusedError extends Error {
 }
 
 /**
- * A fenced `begin` failed without being refused (lock timeout, fence session error). Handled like a refusal: nothing committed, the
- * executor is not invoked (DES 1.3, `safeExecutor` row). `code` is one of the fixed codes the host's `onError` received.
+ * A fenced `begin` failed without being refused (lock timeout, fence session error), or a release could not be completed. A failed
+ * begin is handled like a refusal: the executor is not invoked (DES 1.3, `safeExecutor` row). Usually nothing committed; but a
+ * COMMIT that took effect and then reported an error, or never answered, may have committed the operation row and the dispatch
+ * mark: the carrier then removes this attempt's execution lock by reconciling from the session or retires the session (the host
+ * drops it), and recovery selects the committed row. Codes: A2A_FENCE_BEGIN_TIMEOUT and A2A_FENCE_BEGIN_FAILED (begin),
+ * A2A_FENCE_RELEASE_FAILED (an unlock did not take effect; the handle stays usable), A2A_FENCE_SESSION_RETIRED (an effect could not
+ * be confirmed; the session must be dropped).
  */
 export class ExecutionFenceError extends OperationRefusedError {
   constructor(readonly code: 'A2A_FENCE_BEGIN_TIMEOUT' | 'A2A_FENCE_BEGIN_FAILED' | 'A2A_FENCE_RELEASE_FAILED' | 'A2A_FENCE_SESSION_RETIRED') { super() }

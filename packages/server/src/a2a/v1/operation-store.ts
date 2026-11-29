@@ -40,7 +40,12 @@ export interface A2AV1ExecutionFence {
   exclusive<T>(fn: (session: A2AV1FenceSession) => Promise<T>): Promise<T>
   /** Bound for the per-task lock wait inside `begin` (default 3000 ms). */
   lockTimeoutMs?: number
-  /** Fixed codes only ('A2A_FENCE_BEGIN_TIMEOUT', 'A2A_FENCE_BEGIN_FAILED'); never ids or driver text. */
+  /**
+   * Fixed codes only, never ids or driver text: 'A2A_FENCE_BEGIN_TIMEOUT' (a lock wait of begin exceeded lockTimeoutMs),
+   * 'A2A_FENCE_BEGIN_FAILED' (any other begin failure; a COMMIT that took effect may have left a committed row for recovery),
+   * 'A2A_FENCE_RELEASE_FAILED' (an unlock did not take effect; retry releaseExecution with the same handle) and
+   * 'A2A_FENCE_SESSION_RETIRED' (an effect on the session could not be confirmed; drop the fence session and replace the instance).
+   */
   onError?(code: string): void
 }
 
