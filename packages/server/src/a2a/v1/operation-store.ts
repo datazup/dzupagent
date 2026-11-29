@@ -5,7 +5,7 @@ import { a2aV1Operations, a2aV1Tasks } from '../../persistence/drizzle-schema.js
 import type { DrizzleStoreDatabase } from '../../persistence/drizzle-store-types.js'
 import { dzupOwnerResolver } from './identity.js'
 import {
-  ExecutionFenceError, OperationRefusedError, RECOVERY_DEFAULTS, TASK_LOCK_SEED, TERMINAL_TASK_STATES, executionHeldHere, executionLock, executionUnlock, liveTask,
+  ExecutionFenceError, OperationRefusedError, RECOVERY_DEFAULTS, TASK_LOCK_SEED, TERMINAL_TASK_STATES, executionHeldHere, executionLock, executionUnlock, fenceSessionIdle, liveTask,
   operationKeyFor, taskLockKey, type A2AExecutionPort, type OperationView,
 } from './recovery-port.js'
 
@@ -161,6 +161,8 @@ function pOrphanFenced(t: ScanTimings): SQL {
 const one = (): SQL => sql`(select 1) as "lk"`
 /** `not_held`: the unlock ran and this session held no such lock. `held`: it did not take effect. `unknown`: it cannot be confirmed. */
 type UnlockOutcome = 'released' | 'not_held' | 'held' | 'unknown'
+/** A fenced begin's effects on the session, each recorded before the statement that may cause it. */
+interface Attempt { key?: string; heldBefore?: boolean; acquired?: boolean }
 const lockTimedOut = (error: unknown): boolean => {
   const e = error as { code?: unknown; cause?: { code?: unknown } } | undefined
   return e?.code === '55P03' || e?.cause?.code === '55P03'
@@ -339,8 +341,10 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
     let begun: { operationKey: string; generation: number }
     try {
       begun = await fence.exclusive(async (session) => {
-        // CFD-07: set only once this attempt's own lock call returned, so a failed attempt never releases a grant it did not take.
-        let acquired: string | undefined
+        // Checked again inside the turn: a turn queued before this one may have retired the session.
+        if (this.retired) throw new ExecutionFenceError('A2A_FENCE_BEGIN_FAILED')
+        // What this attempt does to the session, recorded BEFORE each statement whose effect outlives an error (CFD-07).
+        const attempt: Attempt = {}
         try {
           return await session.transaction(async (tx) => {
             await tx.select({ set: sql`set_config('lock_timeout', ${`${this.lockTimeoutMs}ms`}, true)` }).from(one())
@@ -358,18 +362,16 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
               state: 'TASK_STATE_WORKING', statusTimestamp: now, updatedAt: now,
               task: sql`jsonb_set(${a2aV1Tasks.task}, '{status}', jsonb_build_object('state', 'TASK_STATE_WORKING', 'timestamp', ${now.toISOString()}::text))`,
             }).where(and(task, notInArray(a2aV1Tasks.state, [...TERMINAL_TASK_STATES, 'TASK_STATE_SUBMITTED', 'TASK_STATE_WORKING'])))
+            const before = await tx.select({ held: executionHeldHere(result.operationKey) }).from(one())
+            attempt.heldBefore = (before[0] as { held?: unknown } | undefined)?.held === true
+            attempt.key = result.operationKey
             await tx.select({ locked: executionLock(result.operationKey) }).from(one())
-            acquired = result.operationKey
+            attempt.acquired = true
             return result
           })
         } catch (error) {
-          // Session locks are not transactional: after a failed COMMIT the grant survives on a live session. The cleanup is confirmed
-          // (one retry); if it cannot be, the session may still hold this grant and is retired.
-          if (acquired !== undefined) {
-            let outcome = await this.unlockConfirmed(session, acquired)
-            if (outcome === 'held') outcome = await this.unlockConfirmed(session, acquired)
-            if (outcome === 'held' || outcome === 'unknown') this.retire(fence)
-          }
+          // drizzle re-throws a refusal only after its ROLLBACK succeeded; any other error is reconciled from the session itself.
+          if (!(error instanceof OperationRefusedError)) await this.reconcileAttempt(fence, session, attempt)
           throw error
         }
       })
@@ -400,11 +402,23 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
   }
 
   private async releaseOnce(fence: A2AV1ExecutionFence, execution: object, entry: { key: string; pending?: Promise<boolean> }): Promise<boolean> {
-    let outcome: UnlockOutcome
+    let outcome: UnlockOutcome | 'retired'
     try {
-      outcome = await fence.exclusive((session) => this.unlockConfirmed(session, entry.key))
+      outcome = await fence.exclusive(async (session) => {
+        if (this.retired) return 'retired' as const
+        const result = await this.unlockConfirmed(session, entry.key)
+        // Recorded before this turn ends, so no turn queued behind it uses a session whose grants are unknown.
+        if (result === 'unknown') this.retire(fence)
+        return result
+      })
     } catch {
+      // The turn itself failed: nothing confirms what the session holds.
       outcome = 'unknown'
+      this.retire(fence)
+    }
+    if (outcome === 'retired') {
+      this.executions.delete(execution)
+      return false
     }
     if (outcome === 'held') {
       entry.pending = undefined
@@ -412,11 +426,49 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
       throw new ExecutionFenceError('A2A_FENCE_RELEASE_FAILED')
     }
     this.executions.delete(execution)
-    if (outcome === 'unknown') {
-      this.retire(fence)
-      throw new ExecutionFenceError('A2A_FENCE_SESSION_RETIRED')
-    }
+    if (outcome === 'unknown') throw new ExecutionFenceError('A2A_FENCE_SESSION_RETIRED')
     return outcome === 'released'
+  }
+
+  /**
+   * After a failed fenced transaction (CF-CODE-R2-02): the session must be outside any transaction, and an execution lock this
+   * attempt may have added must be gone, established from the session's own pg_locks in this same turn. Whatever cannot be
+   * established retires the session (the host drops it, which releases every session lock).
+   */
+  private async reconcileAttempt(fence: A2AV1ExecutionFence, session: A2AV1FenceSession, attempt: Attempt): Promise<void> {
+    if (!(await fenceSessionIdle(session))) return this.retire(fence)
+    const key = attempt.key
+    if (key === undefined) return
+    if (attempt.heldBefore === true) {
+      // On top of a grant this session already held (a colliding key), pg_locks cannot show whether a count was added: release
+      // exactly the acquisition whose statement confirmed it, never the earlier grant.
+      if (attempt.acquired !== true) return this.retire(fence)
+      if ((await this.unlockConfirmed(session, key)) !== 'released') this.retire(fence)
+      return
+    }
+    let held = await this.heldHere(session, key)
+    for (let unlocks = 0; held === 'held' && unlocks < 2; unlocks++) {
+      await this.unlockConfirmed(session, key)
+      held = await this.heldHere(session, key)
+    }
+    if (held !== 'free') this.retire(fence)
+  }
+
+  private async heldHere(session: A2AV1FenceSession, key: string): Promise<'held' | 'free' | 'unknown'> {
+    try {
+      const rows = await session.select({ held: executionHeldHere(key) }).from(one())
+      return (rows[0] as { held?: unknown } | undefined)?.held === true ? 'held' : 'free'
+    } catch {
+      return 'unknown'
+    }
+  }
+
+  /**
+   * Fence mode: a store that found its fence-session transaction in an unknown state retires the session through this instance, so
+   * nothing more begins on it. Internal to the carrier (the fenced task store); the host reacts to `onError`.
+   */
+  retireFenceSession(): void {
+    if (this.opts.fence) this.retire(this.opts.fence)
   }
 
   /**

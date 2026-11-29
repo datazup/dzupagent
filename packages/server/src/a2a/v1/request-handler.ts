@@ -441,15 +441,42 @@ class Hub {
 }
 
 /** L1: one lane per send request. L2: its events reach its own listeners, and, once its request has begun, the resubscribers and cancel views bound to its key. */
+/**
+ * The cancel-origin rule (fence mode, one helper for every publication point). A publication is cancel-origin when it is made on a
+ * cancel view, or on a lane of a task whose cancel is in flight from inside that cancel's async scope: the host's cancelTask and
+ * port calls, everything they call synchronously or after an await, and the listeners and timers they trigger or create. A
+ * cancel-origin CANCELED follows the fenced CANCELED path (its own queue; from a view also the claimed lane; the store decides it
+ * under the task lock). Any other cancel-origin terminal is delivered nowhere (a view also ends its own drain), and a cancel-origin
+ * non-terminal event reaches a view's own queue only (saved without a key, so R-STATE refuses a state change), never a lane.
+ * Boundary: a continuation of a promise the lock holder created before the cancel runs in the holder's own context; what it
+ * publishes is the holder's own outcome, which the store accepts only from the latest operation's request while its lock is granted.
+ */
+function cancelOriginVerdict(event: AgentExecutionEvent, onLane: boolean): "deliver" | "drop" | "drop-and-end" {
+  if (eventState(event) === TaskState.TASK_STATE_CANCELED) return "deliver";
+  if (isTerminalEvent(event)) return onLane ? "drop" : "drop-and-end";
+  return onLane ? "drop" : "deliver";
+}
+
 class Lane extends Endpoint {
   /** The executor returned and L4 kept the lane on an interrupted state. */
   kept = false;
-  constructor(hub: Hub, private readonly context: ServerCallContext | undefined) { super(hub); }
+  private readonly cancelKey: string | undefined;
+  constructor(hub: Hub, private readonly context: ServerCallContext | undefined, taskId: string) {
+    super(hub);
+    let key: string | undefined;
+    try { key = context ? cancelKey(context, taskId) : undefined; } catch { key = undefined; }
+    this.cancelKey = key;
+  }
   begunKey(): string | undefined {
     const key = this.context?.state.get(BEGUN_OPERATION_KEY_STATE);
     return typeof key === "string" ? key : undefined;
   }
+  /** Inside the async scope of a cancel of this lane's task (CF-CODE-R2-01): decided at publication, whichever bus object was used. */
+  private cancelOrigin(): boolean {
+    return cancelScope.getStore() === true && this.cancelKey !== undefined && isCancelInFlight(this.cancelKey);
+  }
   publish(event: AgentExecutionEvent): void {
+    if (this.cancelOrigin() && cancelOriginVerdict(event, true) !== "deliver") return;
     const key = this.begunKey();
     this.deliver(event);
     if (key === undefined) return;
@@ -461,10 +488,8 @@ class Lane extends Endpoint {
 class View extends Endpoint {
   constructor(hub: Hub, readonly binding: string | undefined, readonly resubscribe: boolean) { super(hub); }
   publish(event: AgentExecutionEvent): void {
-    // Fence mode: the cancel channel carries CANCELED only, which the store fences under the task lock. Any other terminal state from
-    // a host cancelTask is delivered nowhere (neither its own queue nor the claimed lane); it only ends this view's own drain. A real
-    // terminal outcome comes from the execution's own lane or from the receipted recovery route.
-    if (isTerminalEvent(event) && eventState(event) !== TaskState.TASK_STATE_CANCELED) {
+    // Every publication on a cancel view is cancel-origin: a terminal other than CANCELED goes nowhere and ends this view's drain.
+    if (cancelOriginVerdict(event, false) === "drop-and-end") {
       this.finished();
       return;
     }
@@ -490,7 +515,7 @@ class LaneEventBusManager implements ExecutionEventBusManager {
     const key = this.key(taskId, context);
     let hub = this.hubs.get(key);
     if (!hub) { hub = new Hub(); this.hubs.set(key, hub); }
-    const lane = new Lane(hub, context);
+    const lane = new Lane(hub, context, taskId);
     hub.lanes.add(lane);
     return lane;
   }

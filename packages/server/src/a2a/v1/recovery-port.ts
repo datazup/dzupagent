@@ -43,6 +43,20 @@ export const liveTask = (tenantId: SQL, ownerKey: SQL, taskId: SQL): SQL => sql`
 export const liveKey = (operationKey: string): SQL => granted(sql`${executionLockKey(operationKey)}`)
 export const executionLock = (operationKey: string): SQL => sql`pg_advisory_lock(${lockClass()}, hashtext(${executionLockKey(operationKey)}))`
 export const executionUnlock = (operationKey: string): SQL => sql`pg_advisory_unlock(${lockClass()}, hashtext(${executionLockKey(operationKey)}))`
+/**
+ * After a failed transaction on the fence session (CF-CODE-R2-02): true only when the session is provably outside any transaction.
+ * In autocommit a statement is the first command of its own transaction, so now() equals statement_timestamp(); inside a transaction
+ * left open (a ROLLBACK that did not run) they differ, and inside an aborted one the probe itself fails.
+ */
+export async function fenceSessionIdle(session: { select(selection?: unknown): { from(source: unknown): PromiseLike<unknown[]> } }): Promise<boolean> {
+  try {
+    const rows = await session.select({ idle: sql`now() = statement_timestamp()` }).from(sql`(select 1) as "lk"`)
+    return (rows[0] as { idle?: unknown } | undefined)?.idle === true
+  } catch {
+    return false
+  }
+}
+
 /** Whether THIS session still holds the key's execution lock (used to confirm an unlock whose statement reported an error). */
 export const executionHeldHere = (operationKey: string): SQL => sql`exists (select 1 from pg_locks "xh" where "xh"."pid" = pg_backend_pid()
   and "xh"."locktype" = 'advisory' and "xh"."granted" and "xh"."objsubid" = 2

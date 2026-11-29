@@ -6,7 +6,7 @@ import { a2aV1Tasks } from '../../persistence/drizzle-schema.js'
 import type { DrizzleMutationResult, DrizzleStoreDatabase } from '../../persistence/drizzle-store-types.js'
 import { dzupOwnerResolver } from './identity.js'
 import type { A2AV1ExecutionFence, A2AV1Recovery } from './operation-store.js'
-import { BEGUN_OPERATION_KEY_STATE, TASK_LOCK_SEED, liveKey, liveTask, taskLockKey } from './recovery-port.js'
+import { BEGUN_OPERATION_KEY_STATE, TASK_LOCK_SEED, fenceSessionIdle, liveKey, liveTask, taskLockKey } from './recovery-port.js'
 
 const MAX_BYTES = 1024 * 1024
 const STATES = new Set([
@@ -54,6 +54,14 @@ const latestOperation = (column: 'operation_key' | 'state'): SQL => sql`(select 
 const stateRule = (begun: string | undefined): SQL => sql`(excluded.state = ${a2aV1Tasks.state}
   or not exists (select 1 from "a2a_v1_operations" "os" where "os"."tenant_id" = ${a2aV1Tasks.tenantId}
     and "os"."owner_key" = ${a2aV1Tasks.ownerKey} and "os"."task_id" = ${a2aV1Tasks.id})${begun === undefined ? sql`` : sql`
+  or (${latestOperation('operation_key')} = ${begun} and ${liveKey(begun)})`})`
+
+/**
+ * Fence mode, every terminal save (CF-CODE-R2-01, the store-side half): while some execution lock of the task is granted, only the
+ * request that began the latest operation, while that operation's lock is granted, may save a terminal. A keyless writer (a cancel
+ * request, a refused request) or an older generation's request is refused under the task lock, whatever bus its event came from.
+ */
+const terminalRule = (begun: string | undefined): SQL => sql`(not ${liveTask(...taskCols())}${begun === undefined ? sql`` : sql`
   or (${latestOperation('operation_key')} = ${begun} and ${liveKey(begun)})`})`
 
 /**
@@ -151,11 +159,26 @@ export class DrizzleA2AV1TaskStore implements TaskStore {
   /** Runs `run` in one transaction after taking the per-task advisory lock: the predicate statement starts after the lock is held. */
   private async withTaskLock<T>(scope: { tenantId: string; ownerKey: string }, taskId: string, run: (db: DrizzleStoreDatabase) => Promise<T>): Promise<T> {
     const key = taskLockKey({ ...scope, taskId })
-    return this.exec((db) => (db as unknown as { transaction<R>(fn: (tx: DrizzleStoreDatabase) => Promise<R>): Promise<R> }).transaction(async (tx) => {
+    const transaction = (db: DrizzleStoreDatabase) => (db as unknown as { transaction<R>(fn: (tx: DrizzleStoreDatabase) => Promise<R>): Promise<R> }).transaction(async (tx) => {
       // A select without a FROM clause is only a builder and never runs: give it a source so the lock is actually taken.
       await tx.select({ locked: sql`pg_advisory_xact_lock(hashtextextended(${key}, ${TASK_LOCK_SEED}))` }).from(sql`(select 1) as "lk"`)
       return run(tx)
-    }))
+    })
+    const fenceSession = this.opts.fenceSession
+    if (!fenceSession) return transaction(this.db)
+    // On the fence session a failed transaction must not leave it open or aborted for the next turn (CF-CODE-R2-02): probe in the
+    // same turn and retire the session when it is not provably idle.
+    return fenceSession.exclusive(async (session) => {
+      try {
+        return await transaction(session)
+      } catch (error) {
+        if (!(await fenceSessionIdle(session))) {
+          if (this.opts.fence) this.opts.fence.retireFenceSession()
+          else { try { fenceSession.onError?.('A2A_FENCE_SESSION_RETIRED') } catch { /* diagnostics only */ } }
+        }
+        throw error
+      }
+    })
   }
 
   private log(entry: StoreLog): void {
@@ -227,6 +250,7 @@ export class DrizzleA2AV1TaskStore implements TaskStore {
           ...(this.cancelHoldBack ? [heldBack()] : []),
           ...(fenced && state === 'TASK_STATE_CANCELED' ? [fencedCancel()] : []),
           ...(fenced && !terminal ? [stateRule(typeof begun === 'string' ? begun : undefined)] : []),
+          ...(fenced && terminal ? [terminalRule(typeof begun === 'string' ? begun : undefined)] : []),
         )!,
       }).returning({ id: a2aV1Tasks.id })
     }
@@ -235,8 +259,8 @@ export class DrizzleA2AV1TaskStore implements TaskStore {
     const begun = context.state.get(BEGUN_OPERATION_KEY_STATE)
     // M3b round 2: a CANCELED save of a hold-back store waits for the same per-task lock as the cancel claim, so a save that was blocked on the
     // task row cannot commit CANCELED after a claim committed (the predicate is evaluated by a statement that starts after the lock is held).
-    // Fence mode: every non-terminal save too (R-STATE must see every committed begin).
-    const locked = (this.cancelHoldBack && state === 'TASK_STATE_CANCELED') || (fenced && !terminal)
+    // Fence mode: every save (R-STATE and the terminal rule read LIVE and the latest operation, which only change under that lock).
+    const locked = (this.cancelHoldBack && state === 'TASK_STATE_CANCELED') || fenced
     const rows = locked ? await this.withTaskLock(scope, snapshot.id, write) : await this.exec(write)
     if (rows.length === 0) this.log({ level: 'warn', operation: 'a2a.v1.store.terminal-write' })
   }

@@ -157,7 +157,7 @@ class TestFence implements A2AV1ExecutionFence {
   private tail: Promise<unknown> = Promise.resolve()
   private turnHolds: Array<{ reached: Gate; release: Gate }> = []
   private statementHolds: Array<{ test: (text: string) => boolean; reached: Gate; release: Gate }> = []
-  private failures: Array<{ test: RegExp; mode: 'unsent' | 'after' }> = []
+  private failures: Array<{ test: RegExp; mode: 'unsent' | 'after'; skip: number }> = []
 
   constructor(readonly client: PgClient, readonly lockTimeoutMs: number) {
     const query = client.query.bind(client) as (...args: unknown[]) => Promise<unknown>
@@ -166,7 +166,9 @@ class TestFence implements A2AV1ExecutionFence {
       const text = typeof config === 'string' ? config : config?.text ?? ''
       this.log.push(text)
       const failing = typeof args[args.length - 1] === 'function' ? -1 : this.failures.findIndex((failure) => failure.test.test(text))
-      if (failing >= 0) {
+      if (failing >= 0 && this.failures[failing]!.skip > 0) {
+        this.failures[failing]!.skip--
+      } else if (failing >= 0) {
         // Fault injection with a surviving backend: SQLSTATE 57014 either before the statement is sent or after it ran.
         const [failure] = this.failures.splice(failing, 1)
         const fault = () => Object.assign(new Error('canceling statement due to user request'), { code: '57014' })
@@ -194,8 +196,8 @@ class TestFence implements A2AV1ExecutionFence {
     })
   }
 
-  /** The next statement matching `test` fails with SQLSTATE 57014; the backend stays alive. */
-  failStatement(test: RegExp, mode: 'unsent' | 'after'): void { this.failures.push({ test, mode }) }
+  /** The next statement matching `test` (after `skip` matching ones) fails with SQLSTATE 57014; the backend stays alive. */
+  failStatement(test: RegExp, mode: 'unsent' | 'after', skip = 0): void { this.failures.push({ test, mode, skip }) }
 
   /** The next turn waits before it is queued (other turns keep running). */
   holdNextTurn(): { reached: Promise<void>; release: () => void } {
@@ -561,6 +563,9 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
     await primary.query('delete from fence_hooks')
     await hooks.query('select pg_advisory_unlock_all()')
     for (const h of hosts.splice(0)) await primary.query('select pg_terminate_backend($1)', [h.pid]).catch(noop)
+    // Each test's own pools and clients are closed with it, so the run never exhausts the server's connection slots.
+    for (const pool of pools.splice(0)) await within(pool.end().catch(noop), 5000)
+    for (const client of clients.splice(2)) await within(client.end().catch(noop), 5000)
     vi.restoreAllMocks()
   })
 
@@ -1959,7 +1964,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await primary.query(`insert into fence_commit_faults (task_id, mode) values ('rld2', 'raise')`)
       b.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
       b.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
-      b.fence.failStatement(/pg_backend_pid\(\)/u, 'unsent')
+      // Skip the ownership check taken before the lock statement (CF-CODE-R2-02); fail the checks of the cleanup after the rollback.
+      b.fence.failStatement(/pg_backend_pid\(\)/u, 'unsent', 1)
       await expect(b.recovery.begin(ctx(), 'rld2', 'rld2-2')).rejects.toBeDefined()
       expect(b.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED', 'A2A_FENCE_BEGIN_FAILED'])
       await expect(b.recovery.begin(ctx(), 'rld2', 'rld2-3')).rejects.toBeDefined()
