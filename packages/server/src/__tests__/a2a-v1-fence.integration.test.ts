@@ -5,6 +5,8 @@ import {
   type AgentExecutionEvent, type AgentExecutor, type ExecutionEventBus, type RequestContext, type TaskStore,
 } from '@a2a-js/sdk/server'
 import { readFileSync } from 'node:fs'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
@@ -117,13 +119,21 @@ const textOfEvent = (event: AgentExecutionEvent): string | undefined => {
   return content?.$case === 'text' ? content.value : undefined
 }
 
-const cancelTagged = (bus: ExecutionEventBus): ExecutionEventBus => new Proxy(bus, {
+/**
+ * Origin tagging for the audit (CF-CODE-R2-01, R2-07): the harness runs every host cancelTask inside its own AsyncLocalStorage
+ * scope, and every bus it hands out (the execution bus and the cancel view) tags a status published inside that scope with a
+ * `cancel-` message id, whichever object carried it. The audit therefore sees cancel-origin terminals by origin, not by route.
+ */
+const hostCancelOrigin = new AsyncLocalStorage<true>()
+const originTagged = (bus: ExecutionEventBus): ExecutionEventBus => new Proxy(bus, {
   get(target, prop) {
     if (prop === 'publish') {
       return (event: AgentExecutionEvent) => {
-        if (event.kind !== 'statusUpdate' || !event.data.status?.message) return target.publish(event)
+        const status = event.kind === 'statusUpdate' || event.kind === 'task' ? event.data.status : undefined
+        if (hostCancelOrigin.getStore() !== true || !status?.message) return target.publish(event)
         const copy = structuredClone(event)
-        copy.data.status!.message!.messageId = `cancel-${randomUUID()}`
+        const copied = copy.kind === 'statusUpdate' || copy.kind === 'task' ? copy.data.status : undefined
+        copied!.message!.messageId = `cancel-${randomUUID()}`
         return target.publish(copy)
       }
     }
@@ -271,7 +281,7 @@ class Script implements AgentExecutor {
 
   async execute(rc: RequestContext, bus: ExecutionEventBus): Promise<void> {
     const call: Call = {
-      rc, bus, events: [], ctx: rc.context,
+      rc, bus: originTagged(bus), events: [], ctx: rc.context,
       key: rc.context.state.get(OPERATION) as string | undefined, handle: rc.context.state.get(EXECUTION) as A2AV1ExecutionHandle | undefined,
     }
     bus.on('event', (event) => { call.events.push(event) })
@@ -287,7 +297,7 @@ class Script implements AgentExecutor {
   }
 
   /** Every status the host publishes on a cancel view carries a `cancel-` message id, so the audit can see cancel-origin writes of any state. */
-  async cancelTask(taskId: string, bus: ExecutionEventBus): Promise<void> { await this.cancel(taskId, cancelTagged(bus)) }
+  async cancelTask(taskId: string, bus: ExecutionEventBus): Promise<void> { await hostCancelOrigin.run(true, () => this.cancel(taskId, originTagged(bus))) }
 }
 
 describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgres (DES 1-3, O17C)', () => {
@@ -395,6 +405,18 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
             claim_kind as "claimKind", claim_token as "claimToken" from a2a_v1_operations where task_id = $1 order by generation`, [id],
   )).rows as Array<{ generation: number; key: string; messageId: string; bootId: string; state: string; recoveryState: string | null; claimKind: string | null; claimToken: string | null }>
   /** Granted execution locks of every generation of the task, by an independent pg_locks query (pid included). */
+  /** Execution-lock grants held by one backend, whatever their key (a leaked grant has no operation row through which LIVE finds it). */
+  const sessionGrants = async (pid: number) => Number((await primary.query(
+    `select count(*)::int as n from pg_locks where locktype = 'advisory' and granted and objsubid = 2 and classid = $2::int::oid and pid = $1`, [pid, EXECUTION_LOCK_CLASS],
+  )).rows[0].n)
+  /** Two task ids whose generation-1 operation keys share one execution lock tag (a real 32-bit hashtext collision). */
+  const findCollision = async (stem: string) => {
+    const prefix = JSON.stringify([TENANT, ownerKey, '']).slice(0, -2)
+    const found = (await primary.query(`select min(i) as x, max(i) as y from (
+        select i, hashtext('a2a:v1:exec:a2a:v1:' || substr(encode(sha256(convert_to($1 || $2 || i || '"]', 'UTF8')), 'hex'), 1, 32) || ':1') as h
+        from generate_series(1, 300000) i) k group by h having count(*) > 1 limit 1`, [prefix, stem])).rows[0] as { x: number; y: number }
+    return [`${stem}${found.x}`, `${stem}${found.y}`] as const
+  }
   const holders = async (id: string) => (await primary.query(
     `select l.pid from a2a_v1_operations g join pg_locks l on l.locktype = 'advisory' and l.granted and l.objsubid = 2
        and l.database = (select oid from pg_database where datname = current_database()) and l.classid = $2::int::oid
@@ -1953,6 +1975,251 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect([first, second]).toEqual([true, true])
       expect(a.fence.log.filter((text) => /pg_advisory_unlock\(/u.test(text))).toHaveLength(1)
       expect(await holders('rle')).toEqual([])
+    })
+  })
+
+  describe('CF-CODE-R2-01: a terminal other than CANCELED published inside a cancel scope is dropped on every bus object', () => {
+    // Propagation of the cancel scope (AsyncLocalStorage) into each route, probed on Node 24: a synchronous call, after an await,
+    // an EventEmitter listener, an AbortSignal listener and a setImmediate created inside the callback all observe it; a
+    // continuation of a promise the execution created before the scope does not (the last test).
+    const ROUTES = ['retained-sync', 'retained-await', 'emitter', 'abort', 'immediate'] as const
+    const CASES = ['FAILED', 'COMPLETED', 'REJECTED'].flatMap((state) => ROUTES.map((route) => [`TASK_STATE_${state}`, route] as const))
+
+    it.each(CASES)('%s through %s while the claimed execution holds its lock: nothing commits; the execution\'s own later terminal is saved', async (state, route) => {
+      const a = await host('A')
+      const id = `ro-${state.slice(11, 14).toLowerCase()}-${route}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      const ownEnd = gateOf()
+      const emitter = new EventEmitter()
+      const controller = new AbortController()
+      const text = `via-${route}`
+      a.script.run = async (call) => {
+        // The execution registers its own listeners and keeps its bus (a retained execution bus).
+        const publishOnOwnBus = () => call.bus.publish(statusEvent(id, call.rc.contextId, state, text))
+        emitter.on('cancel', publishOnOwnBus)
+        controller.signal.addEventListener('abort', publishOnOwnBus)
+        await ownEnd.promise
+        call.bus.publish(statusEvent(id, call.rc.contextId, 'TASK_STATE_COMPLETED', 'own-result'))
+      }
+      a.script.cancel = async (taskId, view) => {
+        const call = a.script.calls[0]!
+        if (route === 'retained-sync') call.bus.publish(statusEvent(id, call.rc.contextId, state, text))
+        if (route === 'retained-await') { await Promise.resolve(); await primary.query('select 1'); call.bus.publish(statusEvent(id, call.rc.contextId, state, text)) }
+        if (route === 'emitter') emitter.emit('cancel')
+        if (route === 'abort') controller.abort()
+        if (route === 'immediate') await new Promise<void>((resolve) => { setImmediate(() => { call.bus.publish(statusEvent(id, call.rc.contextId, state, text)); resolve() }) })
+        // Ends the cancel request's own drain (round 1: dropped at the view).
+        view.publish(statusEvent(taskId, `ctx-${taskId}`, state, 'on-view'))
+      }
+      a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
+      const live = send(a, ctx(), { messageId: `${id}-n`, taskId: id })
+      const call = await a.script.nth(0)
+      const answer = await cancel(a, ctx(), id)
+      expect(resultState(answer)).toBe('TASK_STATE_WORKING')
+      expect(await stateOf(id)).toBe('TASK_STATE_WORKING')
+      expect(call.events.map(textOfEvent)).not.toContain(text)
+      ownEnd.open()
+      expect(resultState(await live)).toBe('TASK_STATE_COMPLETED')
+      expect(await stateOf(id)).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
+      expect(await audit(id)).toEqual([])
+    })
+
+    it('after the claim expired and generation B began, a terminal through the claimed execution\'s retained bus never reaches the store: dropped at publication, and refused by the store (an older key while B holds its lock)', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'rob', 'TASK_STATE_WORKING')
+      const aEnd = gateOf()
+      const bEnd = gateOf()
+      a.script.run = async (call) => {
+        if (call.rc.userMessage.messageId === 'rob-a') { await aEnd.promise; call.bus.publish(statusEvent('rob', call.rc.contextId, 'TASK_STATE_AUTH_REQUIRED')); return }
+        await bEnd.promise
+        call.bus.publish(statusEvent('rob', call.rc.contextId, 'TASK_STATE_COMPLETED', 'b-completed'))
+      }
+      const hostCancel = gateOf()
+      a.script.cancel = async (taskId, view) => {
+        await hostCancel.promise
+        a.script.calls[0]!.bus.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_FAILED', 'stale-on-retained'))
+        view.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_FAILED', 'on-view'))
+      }
+      a.inspect = () => ({ status: 'stopped', receiptRef: digest('4') })
+      const aResponse = send(a, ctx(), { messageId: 'rob-a', taskId: 'rob' })
+      const aCall = await a.script.nth(0)
+      const canceling = tracked(cancel(a, ctx(), 'rob'))
+      await until(async () => (await ops('rob'))[1]?.state === 'cancel_pending', 'claim')
+      aEnd.open()
+      expect(resultState(await aResponse)).toBe('TASK_STATE_AUTH_REQUIRED')
+      expect(await a.recovery.releaseExecution(aCall.handle!)).toBe(true)
+      await expireClaim('rob')
+      const bResponse = send(a, ctx(), { messageId: 'rob-b', taskId: 'rob' })
+      const bCall = await a.script.nth(1)
+      hostCancel.open()
+      expect((await canceling.promise).result).toMatchObject({ status: { state: 'TASK_STATE_WORKING' } })
+      expect(await stateOf('rob')).toBe('TASK_STATE_WORKING')
+      bEnd.open()
+      expect(resultState(await bResponse)).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(bCall.handle!)).toBe(true)
+      expect(await audit('rob')).toEqual([])
+    })
+
+    it('store, outside any cancel: while an execution lock is granted only the latest operation\'s own begun request saves a terminal (an older generation released early, a keyless writer)', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'rst', 'TASK_STATE_WORKING')
+      const xLate = gateOf()
+      const bEnd = gateOf()
+      a.script.run = async (call) => {
+        if (call.rc.userMessage.messageId === 'rst-x') { await xLate.promise; call.bus.publish(statusEvent('rst', call.rc.contextId, 'TASK_STATE_COMPLETED', 'x-late')); return }
+        await bEnd.promise
+        call.bus.publish(statusEvent('rst', call.rc.contextId, 'TASK_STATE_COMPLETED', 'b-completed'))
+      }
+      const xResponse = send(a, ctx(), { messageId: 'rst-x', taskId: 'rst' })
+      const xCall = await a.script.nth(0)
+      // X releases early (N2), then B begins and holds its lock.
+      expect(await a.recovery.releaseExecution(xCall.handle!)).toBe(true)
+      const bResponse = send(a, ctx(), { messageId: 'rst-b', taskId: 'rst' })
+      const bCall = await a.script.nth(1)
+      xLate.open()
+      await xResponse
+      expect(await stateOf('rst')).toBe('TASK_STATE_WORKING')
+      await a.store.inner.save(fixture('rst', 'TASK_STATE_FAILED'), ctx())
+      expect(await stateOf('rst')).toBe('TASK_STATE_WORKING')
+      bEnd.open()
+      expect(resultState(await bResponse)).toBe('TASK_STATE_COMPLETED')
+      expect(await stateOf('rst')).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(bCall.handle!)).toBe(true)
+    })
+
+    it('boundary: a terminal the lock holder publishes from its own continuation after the cancel signalled it (a promise created before the scope) is the holder\'s own outcome and is saved', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'rbd', 'TASK_STATE_WORKING')
+      const signal = gateOf()
+      a.script.run = async (call) => {
+        await signal.promise
+        call.bus.publish(statusEvent('rbd', call.rc.contextId, 'TASK_STATE_FAILED', 'own-after-signal'))
+      }
+      const live = send(a, ctx(), { messageId: 'rbd-n', taskId: 'rbd' })
+      const call = await a.script.nth(0)
+      a.script.cancel = async (taskId, view) => {
+        signal.open()
+        await live
+        view.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_FAILED', 'on-view'))
+      }
+      a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
+      const answer = await cancel(a, ctx(), 'rbd')
+      expect(answer.error?.code).toBe(-32002)
+      expect(await stateOf('rbd')).toBe('TASK_STATE_FAILED')
+      expect(call.events.map(textOfEvent)).toEqual(['own-after-signal'])
+      expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
+      // Not a cancel-origin write: the audit (by origin) records nothing.
+      expect(await audit('rbd')).toEqual([])
+    })
+  })
+
+  describe('CF-CODE-R2-02: every fence-session statement whose effect can outlive its error is reconciled from the session, or the session is retired', () => {
+    it.each(['unsent', 'after'] as const)('(%s) a fault at the execution-lock statement: no grant of this session remains; retry, release, follow-up begin and recovery behave', async (mode) => {
+      const a = await host('A')
+      const c = await host('C')
+      const id = `ra-${mode}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      a.fence.failStatement(/pg_advisory_lock\(/u, mode)
+      await expect(a.recovery.begin(ctx(), id, `${id}-2`)).rejects.toBeDefined()
+      expect(await sessionGrants(a.pid)).toBe(0)
+      expect(await ops(id)).toHaveLength(1)
+      expect(a.fence.errors).toEqual(['A2A_FENCE_BEGIN_FAILED'])
+      const retry = await a.recovery.begin(ctx(), id, `${id}-2`)
+      expect(await holders(id)).toEqual([a.pid])
+      expect(await a.recovery.releaseExecution(retry.execution!)).toBe(true)
+      expect(await sessionGrants(a.pid)).toBe(0)
+      const next = await a.recovery.begin(ctx(), id, `${id}-3`)
+      expect(await a.recovery.releaseExecution(next.execution!)).toBe(true)
+      expect((await scan(c.recovery)).map((row) => row.operationKey)).toEqual([next.operationKey])
+      expect(await stateOf(id)).toBe('TASK_STATE_FAILED')
+    })
+
+    it('a COMMIT that took effect but reported an error: no grant remains; the committed row without a lock is recovered', async () => {
+      const a = await host('A')
+      const c = await host('C')
+      await seedIdle(a, 'rc', 'TASK_STATE_INPUT_REQUIRED')
+      a.fence.failStatement(/^commit$/iu, 'after')
+      await expect(a.recovery.begin(ctx(), 'rc', 'rc-2')).rejects.toBeDefined()
+      expect(await sessionGrants(a.pid)).toBe(0)
+      expect(await ops('rc')).toHaveLength(2)
+      expect(await stateOf('rc')).toBe('TASK_STATE_WORKING')
+      expect((await scan(c.recovery)).map((row) => row.operationKey)).toEqual([(await ops('rc'))[1]!.key])
+      expect(await stateOf('rc')).toBe('TASK_STATE_FAILED')
+    })
+
+    it('a fault on the lock-timeout setting: the local setting does not survive; retry works', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'rt', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/set_config\('lock_timeout'/u, 'after')
+      await expect(a.recovery.begin(ctx(), 'rt', 'rt-2')).rejects.toBeDefined()
+      const setting = await a.fence.exclusive(async (session) => session.select({ v: sql`current_setting('lock_timeout')` }).from(sql`(select 1) as "x"`))
+      expect((setting[0] as { v: string }).v).toBe('0')
+      expect(await sessionGrants(a.pid)).toBe(0)
+      const retry = await a.recovery.begin(ctx(), 'rt', 'rt-2')
+      expect(await a.recovery.releaseExecution(retry.execution!)).toBe(true)
+    })
+
+    it('a ROLLBACK that did not take effect leaves a transaction open on the fence session: the session is retired', async () => {
+      const a = await host('A')
+      const live = await seedLive(a, 'rr', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/^rollback$/iu, 'unsent')
+      // R-ONE refuses this begin; its rollback fails without running.
+      await expect(a.recovery.begin(ctx(), 'rr', 'rr-2')).rejects.toBeDefined()
+      expect(a.fence.errors).toContain('A2A_FENCE_SESSION_RETIRED')
+      const inTransaction = await a.fence.exclusive(async (session) => session.select({ idle: sql`now() = statement_timestamp()` }).from(sql`(select 1) as "x"`))
+      expect((inTransaction[0] as { idle: boolean }).idle).toBe(false)
+      await expect(a.recovery.begin(ctx(), 'rr', 'rr-3')).rejects.toBeDefined()
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(false)
+      await kill(a)
+      expect(await holders('rr')).toEqual([])
+    })
+
+    it('a store transaction on the fence session whose COMMIT and ROLLBACK both fail: the session is retired', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'rs', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/^commit$/iu, 'unsent')
+      a.fence.failStatement(/^rollback$/iu, 'unsent')
+      await expect(a.store.inner.save(fixture('rs', 'TASK_STATE_WORKING'), ctx())).rejects.toBeDefined()
+      expect(a.fence.errors).toContain('A2A_FENCE_SESSION_RETIRED')
+      await expect(a.recovery.begin(ctx(), 'rs', 'rs-2')).rejects.toBeDefined()
+      await kill(a)
+    })
+
+    it('a fault at the execution-lock statement on top of a colliding grant the session already holds (CFD-07): the session is retired, the earlier grant is not released', async () => {
+      const [x, y] = await findCollision('ry-')
+      const a = await host('A')
+      const live = await seedLive(a, x, 'TASK_STATE_WORKING')
+      a.fence.failStatement(/pg_advisory_lock\(/u, 'after')
+      await expect(a.recovery.begin(ctx(), y, `${y}-1`)).rejects.toBeDefined()
+      expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED', 'A2A_FENCE_BEGIN_FAILED'])
+      expect(await holders(x)).toEqual([a.pid])
+      expect(await ops(y)).toEqual([])
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(false)
+      await kill(a)
+      expect(await sessionGrants(a.pid)).toBe(0)
+    })
+  })
+
+  describe('CF-CODE-R2-03: retirement is checked and recorded inside the fence turn', () => {
+    it('a begin queued behind a release that retires the session commits no generation and grants no lock', async () => {
+      const a = await host('A')
+      const live = await seedLive(a, 'rq', 'TASK_STATE_WORKING')
+      await seedIdle(a, 'rq-other', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
+      a.fence.failStatement(/pg_backend_pid\(\)/u, 'unsent')
+      const occupy = gateOf()
+      const occupied = a.fence.exclusive(async () => { await occupy.promise })
+      const releasing = a.recovery.releaseExecution(live.execution!).then(() => 'released', () => 'rejected')
+      const beginning = a.recovery.begin(ctx(), 'rq-other', 'rq-other-2').then(() => 'begun', () => 'refused')
+      occupy.open()
+      await occupied
+      expect(await releasing).toBe('rejected')
+      expect(await beginning).toBe('refused')
+      expect(await ops('rq-other')).toHaveLength(1)
+      expect(await holders('rq-other')).toEqual([])
+      expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED'])
+      await kill(a)
     })
   })
 
