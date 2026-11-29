@@ -521,6 +521,9 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await probe.query('begin'); await probe.query('select pg_advisory_lock(424242)'); await probe.query('rollback')
       expect((await primary.query(`select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = 424242 and granted`)).rows[0].n).toBe(1)
       await probe.query('select pg_advisory_unlock(424242)')
+      // A transaction-level lock (the per-task lock) ends with its transaction, rolled back or not.
+      await probe.query('begin'); await probe.query('select pg_advisory_xact_lock(424243)'); await probe.query('rollback')
+      expect((await primary.query(`select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = 424243`)).rows[0].n).toBe(0)
       // A one-bigint lock with the same (classid, objid) pair does not conflict with the execution lock (disjoint domains, 1.2).
       const bigint = (BigInt(EXECUTION_LOCK_CLASS) << 32n) | BigInt(hash >>> 0)
       expect((await probe.query('select pg_try_advisory_lock($1::bigint) as ok', [bigint.toString()])).rows[0].ok).toBe(true)
@@ -972,6 +975,28 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
         expect(await scan(c.recovery)).toHaveLength(1)
         expect(await stateOf(id)).toBe('TASK_STATE_FAILED')
       }
+    })
+
+    it('F-02f (b) R-STATE under the per-task lock: a stale keyless save that started during the first begin of a task row with no operation yet is decided after that begin committed', async () => {
+      // Under R-ONE every other stale-snapshot ordering of F-02f is excluded by the live pg_locks test; this one is not: an
+      // unlocked statement would keep its pre-begin snapshot of "no operation row" after waiting on begin's row lock.
+      const a = await host('A')
+      const b = await host('B')
+      const c = await host('C')
+      await a.store.inner.save(fixture('sl', 'TASK_STATE_INPUT_REQUIRED'), ctx())
+      expect(await ops('sl')).toEqual([])
+      const held = a.fence.holdStatement(/pg_advisory_lock\(/u)
+      const begun = a.recovery.begin(ctx(), 'sl', 'sl-1')
+      await held.reached
+      const stale = b.store.inner.save(fixture('sl', 'TASK_STATE_INPUT_REQUIRED'), ctx())
+      await until(async () => (await primary.query('select 1 from pg_locks where not granted and pid = $1', [b.pid])).rowCount! > 0, 'stale save waiting')
+      held.release()
+      await begun
+      await stale
+      expect(await stateOf('sl')).toBe('TASK_STATE_WORKING')
+      await kill(a)
+      expect(await scan(c.recovery)).toHaveLength(1)
+      expect(await stateOf('sl')).toBe('TASK_STATE_FAILED')
     })
 
     it('F-02g a stale WORKING history save after the execution ended INPUT_REQUIRED and released is dropped; the idle task is never selected', async () => {

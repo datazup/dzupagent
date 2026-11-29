@@ -348,6 +348,12 @@ export function recoveredTaskPayload(
   return parsed
 }
 
+/** Fence mode: whether any generation of the task holds a granted execution lock (DES 1.2 `LIVE`). Caller holds the per-task lock. */
+export async function taskIsLive(db: DrizzleStoreDatabase, scope: RecoveryScope, taskId: string): Promise<boolean> {
+  const rows = await db.select({ live: liveTask(sql`${scope.tenantId}`, sql`${scope.ownerKey}`, sql`${taskId}`) }).from(sql`(select 1) as "lk"`)
+  return (rows[0] as { live?: unknown } | undefined)?.live === true
+}
+
 /**
  * The single recovery task writer (M3a). It is the M2 guarded write with two differences: it is update-only (it never inserts a
  * task row) and its WHERE additionally requires the claim fence: the latest operation of the task must carry this claim token in
@@ -357,12 +363,6 @@ export function recoveredTaskPayload(
  * if the UPDATE waits on the task-row lock (for example behind the SDK's own save); that is safe only because every writer of the
  * operations table takes the same advisory lock, so no operation row can change while this transaction is running.
  */
-/** Fence mode: whether any generation of the task holds a granted execution lock (DES 1.2 `LIVE`). Caller holds the per-task lock. */
-export async function taskIsLive(db: DrizzleStoreDatabase, scope: RecoveryScope, taskId: string): Promise<boolean> {
-  const rows = await db.select({ live: liveTask(sql`${scope.tenantId}`, sql`${scope.ownerKey}`, sql`${taskId}`) }).from(sql`(select 1) as "lk"`)
-  return (rows[0] as { live?: unknown } | undefined)?.live === true
-}
-
 export async function writeRecoveredTask(
   db: DrizzleStoreDatabase, scope: RecoveryScope, taskId: string, payload: Record<string, unknown>, token: string, fenced = false,
 ): Promise<boolean> {

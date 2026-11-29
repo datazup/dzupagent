@@ -131,6 +131,8 @@ async function writeTerminalIn(
   if (isTerminalState(stored.state)) return 'already_terminal'
   const payload = recoveredTaskPayload(stored.task, state, `recovery-${row.operationKey.slice(-12)}`, parts)
   if (await writeRecoveredTask(tx, scope, row.taskId, payload, token, fenced)) return 'written'
+  // Never report a refusal by the liveness test as 'fenced': callers resolve the row on 'fenced'.
+  if (fenced && await taskIsLive(tx, scope, row.taskId)) return 'live'
   // Refused: either a live completion won in the meantime, or the claim fence failed (stale token, superseded generation).
   const after = await loadTaskForRecovery(tx, scope, row.taskId)
   return after && isTerminalState(after.state) ? 'already_terminal' : 'fenced'
