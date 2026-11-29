@@ -1813,6 +1813,25 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(await audit(id)).toEqual([])
     })
 
+    it('the SDK no-bus path (cancel on a host with no lane, the execution live on another host): its synthetic CANCELED is fenced under the task lock', async () => {
+      const a = await host('A')
+      const b = await host('B')
+      await seedIdle(b, 'ctf', 'TASK_STATE_WORKING')
+      const parked = gateOf()
+      b.script.run = async () => { await parked.promise }
+      const live = send(b, ctx(), { messageId: 'ctf-n', taskId: 'ctf' }).catch(() => ({}))
+      const call = await b.script.nth(0)
+      a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
+      const answer = await cancel(a, ctx(), 'ctf')
+      expect(a.script.calls).toHaveLength(0)
+      expect(resultState(answer)).toBe('TASK_STATE_WORKING')
+      expect(await stateOf('ctf')).toBe('TASK_STATE_WORKING')
+      expect(await audit('ctf')).toEqual([])
+      parked.open()
+      await live
+      expect(await b.recovery.releaseExecution(call.handle!)).toBe(true)
+    })
+
     it('non-terminal cancel-origin statuses after B began (AUTH_REQUIRED, INPUT_REQUIRED) never change B\'s state (R-STATE); CANCELED stays fenced', async () => {
       const a = await host('A')
       await seedIdle(a, 'ctn', 'TASK_STATE_WORKING')

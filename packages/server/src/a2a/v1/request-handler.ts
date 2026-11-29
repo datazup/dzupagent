@@ -396,8 +396,10 @@ function sanitizeEventBus(bus: ExecutionEventBus, context: ServerCallContext | u
 
 const TERMINAL_EVENT_STATES = new Set([TaskState.TASK_STATE_COMPLETED, TaskState.TASK_STATE_FAILED, TaskState.TASK_STATE_CANCELED, TaskState.TASK_STATE_REJECTED]);
 const KEPT_STATES = new Set([TaskState.TASK_STATE_INPUT_REQUIRED, TaskState.TASK_STATE_AUTH_REQUIRED]);
+const eventState = (event: AgentExecutionEvent): TaskState | undefined =>
+  event.kind === "statusUpdate" || event.kind === "task" ? event.data.status?.state : undefined;
 const isTerminalEvent = (event: AgentExecutionEvent): boolean => {
-  const state = event.kind === "statusUpdate" || event.kind === "task" ? event.data.status?.state : undefined;
+  const state = eventState(event);
   return state !== undefined && TERMINAL_EVENT_STATES.has(state);
 };
 
@@ -459,6 +461,13 @@ class Lane extends Endpoint {
 class View extends Endpoint {
   constructor(hub: Hub, readonly binding: string | undefined, readonly resubscribe: boolean) { super(hub); }
   publish(event: AgentExecutionEvent): void {
+    // Fence mode: the cancel channel carries CANCELED only, which the store fences under the task lock. Any other terminal state from
+    // a host cancelTask is delivered nowhere (neither its own queue nor the claimed lane); it only ends this view's own drain. A real
+    // terminal outcome comes from the execution's own lane or from the receipted recovery route.
+    if (isTerminalEvent(event) && eventState(event) !== TaskState.TASK_STATE_CANCELED) {
+      this.finished();
+      return;
+    }
     this.deliver(event);
     if (this.binding === undefined || !isTerminalEvent(event)) return;
     for (const lane of [...this.hub.lanes]) if (lane.begunKey() === this.binding) lane.deliver(event);

@@ -5,7 +5,7 @@ import { a2aV1Operations, a2aV1Tasks } from '../../persistence/drizzle-schema.js
 import type { DrizzleStoreDatabase } from '../../persistence/drizzle-store-types.js'
 import { dzupOwnerResolver } from './identity.js'
 import {
-  ExecutionFenceError, OperationRefusedError, RECOVERY_DEFAULTS, TASK_LOCK_SEED, TERMINAL_TASK_STATES, executionLock, executionUnlock, liveTask,
+  ExecutionFenceError, OperationRefusedError, RECOVERY_DEFAULTS, TASK_LOCK_SEED, TERMINAL_TASK_STATES, executionHeldHere, executionLock, executionUnlock, liveTask,
   operationKeyFor, taskLockKey, type A2AExecutionPort, type OperationView,
 } from './recovery-port.js'
 
@@ -159,6 +159,8 @@ function pOrphanFenced(t: ScanTimings): SQL {
 }
 
 const one = (): SQL => sql`(select 1) as "lk"`
+/** `not_held`: the unlock ran and this session held no such lock. `held`: it did not take effect. `unknown`: it cannot be confirmed. */
+type UnlockOutcome = 'released' | 'not_held' | 'held' | 'unknown'
 const lockTimedOut = (error: unknown): boolean => {
   const e = error as { code?: unknown; cause?: { code?: unknown } } | undefined
   return e?.code === '55P03' || e?.cause?.code === '55P03'
@@ -224,8 +226,10 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
   readonly explicit: { claimTtlMs?: true; minAgeMs?: true; inspectTimeoutMs?: true }
   readonly fenced: boolean
   private readonly lockTimeoutMs: number
-  /** Live handles of this instance's grants: a handle is spent on its first release (DES 2.7 (b)). */
-  private readonly executions = new WeakMap<object, string>()
+  /** Live handles of this instance's grants: a handle is spent once its release is confirmed (DES 2.7 (b)). */
+  private readonly executions = new WeakMap<object, { key: string; pending?: Promise<boolean> }>()
+  /** Set once an unlock on the fence session could not be confirmed: the host must drop that session; nothing more runs on it. */
+  private retired = false
 
   /** `db` must support `transaction` (a drizzle database over a connection pool); a single shared client would interleave statements. */
   constructor(readonly db: DrizzleStoreDatabase, private readonly opts: A2AV1RecoveryOptions = {}) {
@@ -331,6 +335,7 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
   private async beginFenced(fence: A2AV1ExecutionFence, scope: { tenantId: string; ownerKey: string }, taskId: string, messageId: string): Promise<A2AV1Begun> {
     const lockKey = taskLockKey({ ...scope, taskId })
     const task = and(eq(a2aV1Tasks.tenantId, scope.tenantId), eq(a2aV1Tasks.ownerKey, scope.ownerKey), eq(a2aV1Tasks.id, taskId))
+    if (this.retired) throw new ExecutionFenceError('A2A_FENCE_BEGIN_FAILED')
     let begun: { operationKey: string; generation: number }
     try {
       begun = await fence.exclusive(async (session) => {
@@ -358,9 +363,12 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
             return result
           })
         } catch (error) {
-          // Session locks are not transactional: after a failed COMMIT the grant survives on a live session.
+          // Session locks are not transactional: after a failed COMMIT the grant survives on a live session. The cleanup is confirmed
+          // (one retry); if it cannot be, the session may still hold this grant and is retired.
           if (acquired !== undefined) {
-            try { await session.select({ unlocked: executionUnlock(acquired) }).from(one()) } catch { /* the session is gone, and the lock with it */ }
+            let outcome = await this.unlockConfirmed(session, acquired)
+            if (outcome === 'held') outcome = await this.unlockConfirmed(session, acquired)
+            if (outcome === 'held' || outcome === 'unknown') this.retire(fence)
           }
           throw error
         }
@@ -368,25 +376,75 @@ export class A2AV1Recovery implements A2AV1RecoveryStore {
     } catch (error) {
       if (error instanceof OperationRefusedError) throw error
       const code = lockTimedOut(error) ? 'A2A_FENCE_BEGIN_TIMEOUT' : 'A2A_FENCE_BEGIN_FAILED'
-      try { fence.onError?.(code) } catch { /* diagnostics must not change the outcome */ }
+      this.report(fence, code)
       throw new ExecutionFenceError(code)
     }
     const execution: A2AV1ExecutionHandle = Object.freeze({ kind: 'a2a.v1.execution' as const })
-    this.executions.set(execution, begun.operationKey)
+    this.executions.set(execution, { key: begun.operationKey })
     return { ...begun, execution }
   }
 
   /**
    * Host-called once the execution's last save settled (DES 3.1): one unlock on the fence session for a live handle of this instance.
-   * A spent, foreign or unknown handle unlocks nothing and returns false. Never takes a bare operation key.
+   * A spent, foreign or unknown handle unlocks nothing and returns false. Never takes a bare operation key. Concurrent calls with one
+   * handle share one unlock. The handle is spent only once the unlock is confirmed: an unlock that did not take effect throws
+   * `A2A_FENCE_RELEASE_FAILED` and the handle stays usable for a retry; an outcome that cannot be confirmed retires the session
+   * (`A2A_FENCE_SESSION_RETIRED`, reported through `onError`): the host must drop it, which releases every lock it holds.
    */
   async releaseExecution(execution: A2AV1ExecutionHandle): Promise<boolean> {
     const fence = this.opts.fence
-    const key = fence && typeof execution === 'object' && execution !== null ? this.executions.get(execution) : undefined
-    if (!fence || key === undefined) return false
+    const entry = fence && typeof execution === 'object' && execution !== null ? this.executions.get(execution) : undefined
+    if (!fence || entry === undefined || this.retired) return false
+    entry.pending ??= this.releaseOnce(fence, execution, entry)
+    return entry.pending
+  }
+
+  private async releaseOnce(fence: A2AV1ExecutionFence, execution: object, entry: { key: string; pending?: Promise<boolean> }): Promise<boolean> {
+    let outcome: UnlockOutcome
+    try {
+      outcome = await fence.exclusive((session) => this.unlockConfirmed(session, entry.key))
+    } catch {
+      outcome = 'unknown'
+    }
+    if (outcome === 'held') {
+      entry.pending = undefined
+      this.report(fence, 'A2A_FENCE_RELEASE_FAILED')
+      throw new ExecutionFenceError('A2A_FENCE_RELEASE_FAILED')
+    }
     this.executions.delete(execution)
-    const rows = await fence.exclusive(async (session) => session.select({ released: executionUnlock(key) }).from(one()))
-    return (rows[0] as { released?: unknown } | undefined)?.released === true
+    if (outcome === 'unknown') {
+      this.retire(fence)
+      throw new ExecutionFenceError('A2A_FENCE_SESSION_RETIRED')
+    }
+    return outcome === 'released'
+  }
+
+  /**
+   * One unlock inside the caller's fence turn. If the statement reports an error, the session's own pg_locks decides whether the
+   * grant is still held (no other turn can run in between); if that check fails too, the outcome is unknown.
+   */
+  private async unlockConfirmed(session: A2AV1FenceSession, key: string): Promise<UnlockOutcome> {
+    try {
+      const rows = await session.select({ released: executionUnlock(key) }).from(one())
+      return (rows[0] as { released?: unknown } | undefined)?.released === true ? 'released' : 'not_held'
+    } catch {
+      try {
+        const rows = await session.select({ held: executionHeldHere(key) }).from(one())
+        return (rows[0] as { held?: unknown } | undefined)?.held === true ? 'held' : 'released'
+      } catch {
+        return 'unknown'
+      }
+    }
+  }
+
+  private retire(fence: A2AV1ExecutionFence): void {
+    if (this.retired) return
+    this.retired = true
+    this.report(fence, 'A2A_FENCE_SESSION_RETIRED')
+  }
+
+  private report(fence: A2AV1ExecutionFence, code: string): void {
+    try { fence.onError?.(code) } catch { /* diagnostics must not change the outcome */ }
   }
 
   /** True when this messageId already has an operation with a recovery state: a retry of it must be refused before the SDK runs. */

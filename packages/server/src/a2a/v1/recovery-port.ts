@@ -16,7 +16,7 @@ export class OperationRefusedError extends Error {
  * executor is not invoked (DES 1.3, `safeExecutor` row). `code` is one of the fixed codes the host's `onError` received.
  */
 export class ExecutionFenceError extends OperationRefusedError {
-  constructor(readonly code: 'A2A_FENCE_BEGIN_TIMEOUT' | 'A2A_FENCE_BEGIN_FAILED') { super() }
+  constructor(readonly code: 'A2A_FENCE_BEGIN_TIMEOUT' | 'A2A_FENCE_BEGIN_FAILED' | 'A2A_FENCE_RELEASE_FAILED' | 'A2A_FENCE_SESSION_RETIRED') { super() }
 }
 
 /**
@@ -43,6 +43,11 @@ export const liveTask = (tenantId: SQL, ownerKey: SQL, taskId: SQL): SQL => sql`
 export const liveKey = (operationKey: string): SQL => granted(sql`${executionLockKey(operationKey)}`)
 export const executionLock = (operationKey: string): SQL => sql`pg_advisory_lock(${lockClass()}, hashtext(${executionLockKey(operationKey)}))`
 export const executionUnlock = (operationKey: string): SQL => sql`pg_advisory_unlock(${lockClass()}, hashtext(${executionLockKey(operationKey)}))`
+/** Whether THIS session still holds the key's execution lock (used to confirm an unlock whose statement reported an error). */
+export const executionHeldHere = (operationKey: string): SQL => sql`exists (select 1 from pg_locks "xh" where "xh"."pid" = pg_backend_pid()
+  and "xh"."locktype" = 'advisory' and "xh"."granted" and "xh"."objsubid" = 2
+  and "xh"."database" = (select "oid" from pg_database where "datname" = current_database())
+  and "xh"."classid" = ${lockClass()}::oid and "xh"."objid" = (hashtext(${executionLockKey(operationKey)})::bigint & 4294967295)::oid)`
 
 export const RECOVERY_REQUIRED_TEXT = 'Recovery required; the operator is informed'
 export const CANCEL_REFUSED_TEXT = 'Task cannot be canceled while recovery is pending'
