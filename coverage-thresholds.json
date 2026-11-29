@@ -225,18 +225,6 @@
         "branches": 93.08,
         "functions": 99,
         "lines": 93.84
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 94.84, branches 94.08, functions 100, lines 94.84, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 94.84,
-          "branches": 94.08,
-          "functions": 100,
-          "lines": 94.84
-        }
       }
     },
     "adapter-types": {
@@ -245,18 +233,6 @@
         "branches": 82.84,
         "functions": 79,
         "lines": 82.04
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 90.67, branches 88.73, functions 95.55, lines 90.67, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 83.04,
-          "branches": 83.84,
-          "functions": 80,
-          "lines": 83.04
-        }
       }
     },
     "agent": {
@@ -265,18 +241,6 @@
         "branches": 88.49,
         "functions": 95.15,
         "lines": 91.42
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-01",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 92.42,
-          "branches": 89.49,
-          "functions": 96.15,
-          "lines": 92.42
-        }
       }
     },
     "agent-adapters": {
@@ -285,18 +249,6 @@
         "branches": 83.83,
         "functions": 93.21,
         "lines": 88.86
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-01",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 89.86,
-          "branches": 84.83,
-          "functions": 94.21,
-          "lines": 89.86
-        }
       }
     },
     "memory": {
@@ -325,18 +277,6 @@
         "branches": 90.01,
         "functions": 94.45,
         "lines": 91.76
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 99.06, branches 93.12, functions 97.5, lines 99.06, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 92.76,
-          "branches": 91.01,
-          "functions": 95.45,
-          "lines": 92.76
-        }
       }
     },
     "app-tools": {
@@ -345,18 +285,6 @@
         "branches": 87.63,
         "functions": 94.6,
         "lines": 97.61
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 98.54, branches 90, functions 95.74, lines 98.54, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 98.61,
-          "branches": 88.63,
-          "functions": 95.6,
-          "lines": 98.61
-        }
       }
     },
     "cache": {
@@ -365,18 +293,6 @@
         "branches": 99,
         "functions": 99,
         "lines": 99
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 100, branches 100, functions 100, lines 100, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 100,
-          "branches": 100,
-          "functions": 100,
-          "lines": 100
-        }
       }
     },
     "code-edit-kit": {
@@ -385,18 +301,6 @@
         "branches": 74.47,
         "functions": 92.47,
         "lines": 87.47
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 89.28, branches 75.7, functions 93.47, lines 89.28, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 88.47,
-          "branches": 75.47,
-          "functions": 93.47,
-          "lines": 88.47
-        }
       }
     },
     "core": {
@@ -405,18 +309,6 @@
         "branches": 87.41,
         "functions": 91.89,
         "lines": 86.14
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-01",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 87.14,
-          "branches": 88.41,
-          "functions": 92.89,
-          "lines": 87.14
-        }
       }
     },
     "codegen": {
@@ -425,18 +317,6 @@
         "branches": 90.05,
         "functions": 95.88,
         "lines": 89.62
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 90.43, branches 90.2, functions 97, lines 90.43, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 90.62,
-          "branches": 91.05,
-          "functions": 96.88,
-          "lines": 90.62
-        }
       }
     },
     "connectors": {
@@ -445,18 +325,6 @@
         "branches": 96.02,
         "functions": 96.26,
         "lines": 97.42
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-01",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 98.42,
-          "branches": 97.02,
-          "functions": 97.26,
-          "lines": 98.42
-        }
       }
     },
     "connectors-browser": {
@@ -465,18 +333,6 @@
         "branches": 80.11,
         "functions": 92.82,
         "lines": 86.94
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 88.32, branches 81.75, functions 94.31, lines 88.32, every metric at or above its floor; floors unchanged, reviewBy 2026-09-01 -> 2026-12-16.",
-        "target": {
-          "statements": 87.94,
-          "branches": 81.11,
-          "functions": 93.82,
-          "lines": 87.94
-        }
       }
     },
     "connectors-documents": {
@@ -485,18 +341,6 @@
         "branches": 90.8,
         "functions": 99,
         "lines": 97.75
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 98.75, branches 91.8, functions 100, lines 98.75, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 98.75,
-          "branches": 91.8,
-          "functions": 100,
-          "lines": 98.75
-        }
       }
     },
     "context": {
@@ -505,18 +349,6 @@
         "branches": 93.24,
         "functions": 98.94,
         "lines": 96.98
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 98.03, branches 93.75, functions 99.36, lines 98.03, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 99,
-          "branches": 97,
-          "functions": 100,
-          "lines": 99
-        }
       }
     },
     "create-dzupagent": {
@@ -525,18 +357,6 @@
         "branches": 78.08,
         "functions": 70.42,
         "lines": 82.98
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 85.69, branches 80.93, functions 81.13, lines 85.69, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 83.98,
-          "branches": 79.08,
-          "functions": 71.42,
-          "lines": 83.98
-        }
       }
     },
     "dialogue-core": {
@@ -545,18 +365,6 @@
         "branches": 80.95,
         "functions": 94.32,
         "lines": 84.98
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-01",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 85.98,
-          "branches": 81.95,
-          "functions": 95.32,
-          "lines": 85.98
-        }
       }
     },
     "dialogue-core-replay": {
@@ -565,18 +373,6 @@
         "branches": 66.2,
         "functions": 81.35,
         "lines": 82.87
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-01",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 83.87,
-          "branches": 67.2,
-          "functions": 82.35,
-          "lines": 83.87
-        }
       }
     },
     "subagents": {
@@ -585,18 +381,6 @@
         "branches": 84.75,
         "functions": 88.36,
         "lines": 91.18
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 92.16, branches 85.78, functions 90.16, lines 92.16, every metric at or above its floor; floors unchanged, reviewBy 2026-10-15 -> 2026-12-16.",
-        "target": {
-          "statements": 92.18,
-          "branches": 85.75,
-          "functions": 89.36,
-          "lines": 92.18
-        }
       }
     },
     "eval-contracts": {
@@ -605,18 +389,6 @@
         "branches": 99,
         "functions": 99,
         "lines": 99
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 100, branches 100, functions 100, lines 100, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 100,
-          "branches": 100,
-          "functions": 100,
-          "lines": 100
-        }
       }
     },
     "evals": {
@@ -645,18 +417,6 @@
         "branches": 82.67,
         "functions": 99,
         "lines": 89.9
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 91.36, branches 84.35, functions 100, lines 91.36, every metric at or above its floor; floors unchanged, reviewBy 2026-10-15 -> 2026-12-16.",
-        "target": {
-          "statements": 90.9,
-          "branches": 83.67,
-          "functions": 100,
-          "lines": 90.9
-        }
       }
     },
     "flow-ast": {
@@ -685,18 +445,6 @@
         "branches": 78.71,
         "functions": 95.07,
         "lines": 85.05
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 87.72, branches 82.22, functions 96.56, lines 87.72, every metric at or above its floor; floors unchanged, reviewBy 2026-10-15 -> 2026-12-16.",
-        "target": {
-          "statements": 86.05,
-          "branches": 79.71,
-          "functions": 96.07,
-          "lines": 86.05
-        }
       }
     },
     "flow-dsl": {
@@ -705,18 +453,6 @@
         "branches": 79.46,
         "functions": 95.29,
         "lines": 82.95
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 86.56, branches 83.49, functions 97.12, lines 86.56, every metric at or above its floor; floors unchanged, reviewBy 2026-10-15 -> 2026-12-16.",
-        "target": {
-          "statements": 83.95,
-          "branches": 80.46,
-          "functions": 96.29,
-          "lines": 83.95
-        }
       }
     },
     "hitl-kit": {
@@ -725,18 +461,6 @@
         "branches": 89.21,
         "functions": 99,
         "lines": 94.34
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 97.53, branches 95.6, functions 100, lines 97.53, every metric at or above its floor; floors unchanged, reviewBy 2026-10-15 -> 2026-12-16.",
-        "target": {
-          "statements": 95.34,
-          "branches": 90.21,
-          "functions": 100,
-          "lines": 95.34
-        }
       }
     },
     "memory-ipc": {
@@ -805,18 +529,6 @@
         "branches": 72.6,
         "functions": 95.55,
         "lines": 78.53
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 81.54, branches 72.98, functions 97.57, lines 81.54, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 79.53,
-          "branches": 73.6,
-          "functions": 96.55,
-          "lines": 79.53
-        }
       }
     },
     "scraper": {
@@ -825,18 +537,6 @@
         "branches": 90.52,
         "functions": 99,
         "lines": 97.01
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 98.07, branches 91.5, functions 100, lines 98.07, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 98.01,
-          "branches": 91.52,
-          "functions": 100,
-          "lines": 98.01
-        }
       }
     },
     "server": {
@@ -873,18 +573,6 @@
         "branches": 87.89,
         "functions": 93.33,
         "lines": 95.25
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-16",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-10-16 QF-20 (DZUPAGENT-CODE-M-16) review: local per-package measurement on the audit-impl branch (not CI) statements 95.68, branches 88.5, functions 98, lines 95.68, every metric at or above its floor; floors unchanged, reviewBy 2026-09-22 -> 2026-12-16.",
-        "target": {
-          "statements": 100,
-          "branches": 100,
-          "functions": 100,
-          "lines": 100
-        }
       }
     },
     "execution-contracts": {
@@ -893,18 +581,6 @@
         "branches": 66.61,
         "functions": 89.32,
         "lines": 86.59
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-11-15",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 87.59,
-          "branches": 67.61,
-          "functions": 90.32,
-          "lines": 87.59
-        }
       }
     },
     "security": {
@@ -913,18 +589,6 @@
         "branches": 85.95,
         "functions": 80.57,
         "lines": 79.34
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-11-15",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 80.34,
-          "branches": 86.95,
-          "functions": 81.57,
-          "lines": 80.34
-        }
       }
     }
   }
