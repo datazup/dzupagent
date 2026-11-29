@@ -346,6 +346,7 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
     const frames: Array<{ state?: string; text?: string; kind: string }> = []
     const done = (async () => {
       const generator = await h.v1.handler.handle({ jsonrpc: '2.0', id: randomUUID(), method, params }, c) as unknown as AsyncGenerator<{ result?: Record<string, { status?: { state?: string; message?: { parts?: Array<{ text?: string }> } } }> }>
+      if (typeof (generator as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] !== 'function') throw new Error(`no stream: ${JSON.stringify(generator)}`)
       for await (const frame of generator) {
         const [kind, value] = Object.entries(frame.result ?? {})[0] ?? ['none', undefined]
         frames.push({ kind, state: value?.status?.state, text: value?.status?.message?.parts?.[0]?.text })
@@ -422,10 +423,13 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
         return { reached: hold.reached.promise, release: () => hold.release.open() }
       }
       override connect(...args: unknown[]): never {
-        const hold = typeof args[0] === 'function' ? undefined : this.connectHolds.shift()
-        if (!hold) return (super.connect as (...a: unknown[]) => never)(...args)
+        if (typeof args[0] === 'function') return (super.connect as (...a: unknown[]) => never)(...args)
+        // A checked-out client whose backend a test terminates must not raise an unhandled 'error' event.
+        const listen = (client: PgModule.PoolClient) => { client.on('error', noop); return client }
+        const hold = this.connectHolds.shift()
+        if (!hold) return super.connect().then(listen) as never
         hold.reached.open()
-        return hold.release.promise.then(() => super.connect()) as never
+        return hold.release.promise.then(() => super.connect()).then(listen) as never
       }
     } as never
     primary = await newClient()
@@ -540,9 +544,9 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       for (const [index, state] of states.entries()) {
         pending.push(send(a, ctx(), { messageId: `f-${state}`, taskId: `d-${state}` }).catch(() => ({})))
         await a.script.nth(index)
-        // Right after begin, before any executor save: the marked row decodes and is WORKING.
+        // Right after begin, before any executor save: the row decodes; INPUT_REQUIRED and AUTH_REQUIRED are marked WORKING.
         const loaded = await a.store.inner.load(`d-${state}`, ctx())
-        expect(loaded && taskStateToJSON(loaded.status!.state)).toBe('TASK_STATE_WORKING')
+        expect(loaded && taskStateToJSON(loaded.status!.state)).toBe(state === 'TASK_STATE_SUBMITTED' ? state : 'TASK_STATE_WORKING')
       }
       // The first message of a new task: no task row exists when begin commits (zero rows marked).
       pending.push(send(a, ctx(), { messageId: 'f-new' }).catch(() => ({})))
@@ -721,10 +725,10 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
 
     it('F-key (a) two operation keys forced onto one execution lock give false liveness only: no write, recovery after the other holder ends, the colliding begin is refused', async () => {
       const prefix = JSON.stringify([TENANT, ownerKey, '']).slice(0, -2)
-      const found = (await primary.query(`with k as (
+      // A birthday search over 32-bit hashtext values of real operation keys (about 10 expected pairs in 300 000 keys).
+      const found = (await primary.query(`select min(i) as x, max(i) as y from (
           select i, hashtext('a2a:v1:exec:a2a:v1:' || substr(encode(sha256(convert_to($1 || 'col-' || i || '"]', 'UTF8')), 'hex'), 1, 32) || ':1') as h
-          from generate_series(1, 400000) i)
-        select a.i as x, b.i as y from k a join k b on a.h = b.h and a.i < b.i limit 1`, [prefix])).rows[0] as { x: number; y: number }
+          from generate_series(1, 300000) i) k group by h having count(*) > 1 limit 1`, [prefix])).rows[0] as { x: number; y: number }
       const [x, y] = [`col-${found.x}`, `col-${found.y}`]
       expect(operationKeyFor(TENANT, ownerKey, x, 1)).not.toBe(operationKeyFor(TENANT, ownerKey, y, 1))
       const a = await host('A')
@@ -1409,6 +1413,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await seedIdle(a, 'li', 'TASK_STATE_WORKING')
       const stopped = gateOf()
       a.script.run = async (call) => {
+        // A stream must start with a Task (or Message) event (SDK 1.3.0 stream pattern).
+        call.bus.publish(taskEvent('li', call.rc.contextId, 'TASK_STATE_WORKING', 'start'))
         call.bus.publish(statusEvent('li', call.rc.contextId, 'TASK_STATE_AUTH_REQUIRED', 'needs-auth'))
         await stopped.promise
       }
@@ -1442,7 +1448,7 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       const a = await host('A')
       await seedIdle(a, 'lj', 'TASK_STATE_WORKING')
       const stopA = gateOf()
-      a.script.run = async (call) => { call.bus.publish(statusEvent('lj', call.rc.contextId, 'TASK_STATE_WORKING', 'running')); await stopA.promise }
+      a.script.run = async (call) => { call.bus.publish(taskEvent('lj', call.rc.contextId, 'TASK_STATE_WORKING', 'running')); await stopA.promise }
       const target = stream(a, ctx(), 'SendStreamingMessage', SendMessageRequest.toJSON(SendMessageRequest.fromJSON({
         message: { messageId: 'lj-n', taskId: 'lj', role: 'ROLE_USER', parts: [{ text: 'go', mediaType: 'text/plain' }] },
       })) as Record<string, unknown>)

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { loadTaskForRecovery, recoveredTaskPayload, writeRecoveredTask } from './drizzle-task-store.js'
+import { loadTaskForRecovery, recoveredTaskPayload, taskIsLive, writeRecoveredTask } from './drizzle-task-store.js'
 import type { A2AV1RecoveryStore, OperationRow, ScanTimings } from './operation-store.js'
 import type { DrizzleStoreDatabase } from '../../persistence/drizzle-store-types.js'
 import {
@@ -28,7 +28,8 @@ export interface RecoverOptions {
   batch?: number
 }
 
-export type RecoveryOutcome = 'terminal' | 'canceled' | 'attached' | 'not_applied' | 'recovery_required' | 'finished' | 'superseded' | 'stale'
+/** `live` (fence mode only): an execution lock of the task was granted at the write, so nothing was written and the claim was given back. */
+export type RecoveryOutcome = 'terminal' | 'canceled' | 'attached' | 'not_applied' | 'recovery_required' | 'finished' | 'superseded' | 'stale' | 'live'
 
 export interface RecoveryResult {
   operationKey: string
@@ -110,22 +111,26 @@ export async function requestStopSafely(
   )
 }
 
-type Committed = 'written' | 'already_terminal' | 'fenced' | 'no_task'
+type Committed = 'written' | 'already_terminal' | 'fenced' | 'no_task' | 'live'
 
 /**
  * Inside the per-task lock (`recovery.atomic`): writes a terminal task status for a claimed row. The recovery writer's fence is
  * evaluated by a statement that starts after the lock is held, so a claim replacement or a new generation cannot commit between the
  * check and the write. Returns why nothing was written when the M2 guard or the fence refused it.
+ *
+ * Fence mode (I1, DES 1.3): no execution lock of the task can be granted while this transaction holds the per-task lock, so a
+ * `LIVE` read here, and the same test inside the write's own statement, decide the write for the whole transaction.
  */
 async function writeTerminalIn(
-  tx: DrizzleStoreDatabase, row: OperationRow, token: string, state: string, parts: TextPart[],
+  tx: DrizzleStoreDatabase, row: OperationRow, token: string, state: string, parts: TextPart[], fenced = false,
 ): Promise<Committed> {
   const scope = { tenantId: row.tenantId, ownerKey: row.ownerKey }
+  if (fenced && await taskIsLive(tx, scope, row.taskId)) return 'live'
   const stored = await loadTaskForRecovery(tx, scope, row.taskId)
   if (!stored) return 'no_task'
   if (isTerminalState(stored.state)) return 'already_terminal'
   const payload = recoveredTaskPayload(stored.task, state, `recovery-${row.operationKey.slice(-12)}`, parts)
-  if (await writeRecoveredTask(tx, scope, row.taskId, payload, token)) return 'written'
+  if (await writeRecoveredTask(tx, scope, row.taskId, payload, token, fenced)) return 'written'
   // Refused: either a live completion won in the meantime, or the claim fence failed (stale token, superseded generation).
   const after = await loadTaskForRecovery(tx, scope, row.taskId)
   return after && isTerminalState(after.state) ? 'already_terminal' : 'fenced'
@@ -164,7 +169,13 @@ export async function resolveClaimedOperation(
   const receipt = cancel ? receiptRecord(answer.receiptRef, terminal ? answer.terminal!.state : answer.status, 0) : undefined
   // The task write and the operation write are one transaction under the per-task lock.
   return recovery.atomic(row, async (tx): Promise<RecoveryOutcome> => {
-    const written = await writeTerminalIn(tx, row, token, state, parts)
+    const written = await writeTerminalIn(tx, row, token, state, parts, recovery.fenced === true)
+    if (written === 'live') {
+      // Never resolve here: a row resolved while an older generation is live would strand the task once that generation dies.
+      if (cancel) await recovery.finish(row, token, { recoveryState: 'recovery_required' }, tx)
+      else await recovery.release(row, token, tx)
+      return 'live'
+    }
     if (written === 'already_terminal' || written === 'fenced') {
       // A live completion (or a later generation) won: nothing to write; the operation is finished and recovery_state is unchanged.
       return (await recovery.finish(row, token, { resolve: true }, tx)) ? 'superseded' : 'stale'
@@ -265,7 +276,12 @@ export async function applyLateResult(
   }
   try {
     return await recovery.atomic(claimed, async (tx): Promise<LateOutcome> => {
-      const written = await writeTerminalIn(tx, claimed, token, TERMINAL_STATE_NAME[result.state], parts)
+      const written = await writeTerminalIn(tx, claimed, token, TERMINAL_STATE_NAME[result.state], parts, recovery.fenced === true)
+      if (written === 'live') {
+        // A live execution: give the row its previous recovery state back on this transaction; the host retries later.
+        await recovery.finish(claimed, token, { recoveryState: row.recoveryState }, tx)
+        return 'busy'
+      }
       if (written === 'written' || written === 'no_task') {
         if (!(await recovery.finish(claimed, token, { resolve: true, recoveryState: null, receipt: record }, tx))) throw new StaleClaim()
         return 'applied'

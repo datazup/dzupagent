@@ -5,7 +5,8 @@ import { and, desc, eq, gt, isNull, lt, notInArray, or, sql, type SQL } from 'dr
 import { a2aV1Tasks } from '../../persistence/drizzle-schema.js'
 import type { DrizzleMutationResult, DrizzleStoreDatabase } from '../../persistence/drizzle-store-types.js'
 import { dzupOwnerResolver } from './identity.js'
-import { TASK_LOCK_SEED, taskLockKey } from './recovery-port.js'
+import type { A2AV1ExecutionFence, A2AV1Recovery } from './operation-store.js'
+import { BEGUN_OPERATION_KEY_STATE, TASK_LOCK_SEED, liveKey, liveTask, taskLockKey } from './recovery-port.js'
 
 const MAX_BYTES = 1024 * 1024
 const STATES = new Set([
@@ -31,7 +32,37 @@ export interface StoreOptions {
    * `save` is the M2 statement byte for byte and never references the operations table.
    */
   cancelHoldBack?: true
+  /**
+   * The fenced recovery instance this store serves (requires `cancelHoldBack`). With it a non-terminal save applies R-STATE and a
+   * CANCELED save the fenced hold-back (DES 1.3); `createA2AV1Handler` checks that it is the handler's own recovery.
+   */
+  fence?: A2AV1Recovery
+  /** Run every transaction and every statement of this store as one turn on the host's fence session (R-TURN, DES 1.5). */
+  fenceSession?: A2AV1ExecutionFence
 }
+
+const taskCols = (): [SQL, SQL, SQL] => [sql`${a2aV1Tasks.tenantId}`, sql`${a2aV1Tasks.ownerKey}`, sql`${a2aV1Tasks.id}`]
+const latestOperation = (column: 'operation_key' | 'state'): SQL => sql`(select "ol".${sql.raw(`"${column}"`)} from "a2a_v1_operations" "ol"
+  where "ol"."tenant_id" = ${a2aV1Tasks.tenantId} and "ol"."owner_key" = ${a2aV1Tasks.ownerKey} and "ol"."task_id" = ${a2aV1Tasks.id}
+  order by "ol"."generation" desc limit 1)`
+
+/**
+ * R-STATE (DES 1.3, fence mode): a non-terminal save may change the stored state only when the task has no operation, or when this
+ * request began the task's latest operation and that operation's execution lock is granted. Evaluated under the per-task lock, so
+ * every committed `begin` is seen. With R-LANE every event such a request saves is its own execution's (O17C 3 (a)).
+ */
+const stateRule = (begun: string | undefined): SQL => sql`(excluded.state = ${a2aV1Tasks.state}
+  or not exists (select 1 from "a2a_v1_operations" "os" where "os"."tenant_id" = ${a2aV1Tasks.tenantId}
+    and "os"."owner_key" = ${a2aV1Tasks.ownerKey} and "os"."task_id" = ${a2aV1Tasks.id})${begun === undefined ? sql`` : sql`
+  or (${latestOperation('operation_key')} = ${begun} and ${liveKey(begun)})`})`
+
+/**
+ * The fenced hold-back (DES 1.3, H5R-08, H5R-11): a CANCELED save commits only while no execution lock of the task is granted, and
+ * never over an outstanding dispatch (SUBMITTED or WORKING with an unresolved latest operation): the carrier's receipted route writes
+ * that one.
+ */
+const fencedCancel = (): SQL => sql`(not ${liveTask(...taskCols())}
+  and (${a2aV1Tasks.state} not in ('TASK_STATE_SUBMITTED', 'TASK_STATE_WORKING') or coalesce(${latestOperation('state')}, 'resolved') = 'resolved'))`
 
 // The common database surface intentionally omits driver-specific upsert methods.
 // Both supported Postgres Drizzle drivers supply this capability; keep the
@@ -99,23 +130,32 @@ function taskJSON(value: unknown): value is Record<string, unknown> {
 export class DrizzleA2AV1TaskStore implements TaskStore {
   /** True only when the store was constructed with the hold-back; `createA2AV1Handler` checks it when recovery has a port. */
   readonly cancelHoldBack: boolean
+  /** The fenced recovery this store was bound to (DES 3.1); `createA2AV1Handler` compares it with its own. */
+  readonly fence: A2AV1Recovery | undefined
 
   constructor(private readonly db: DrizzleStoreDatabase, private readonly opts: StoreOptions = {}) {
     this.cancelHoldBack = opts.cancelHoldBack === true
+    this.fence = opts.fence
     // A hold-back CANCELED save takes the per-task advisory lock in a transaction (the lock every cancel claim and recovery writer takes).
     if (this.cancelHoldBack && typeof (db as Partial<{ transaction: unknown }>).transaction !== 'function') {
       throw new Error('A2A v1 cancel hold-back requires a database with transaction support')
     }
+    if (opts.fence && !this.cancelHoldBack) throw new Error('A2A v1 fenced task store requires the cancel hold-back')
+  }
+
+  /** Every database use of this store: one fence-session turn when the host routed this store there (R-TURN), else the database. */
+  private exec<T>(run: (db: DrizzleStoreDatabase) => Promise<T>): Promise<T> {
+    return this.opts.fenceSession ? this.opts.fenceSession.exclusive(run) : run(this.db)
   }
 
   /** Runs `run` in one transaction after taking the per-task advisory lock: the predicate statement starts after the lock is held. */
   private async withTaskLock<T>(scope: { tenantId: string; ownerKey: string }, taskId: string, run: (db: DrizzleStoreDatabase) => Promise<T>): Promise<T> {
     const key = taskLockKey({ ...scope, taskId })
-    return (this.db as unknown as { transaction<R>(fn: (tx: DrizzleStoreDatabase) => Promise<R>): Promise<R> }).transaction(async (tx) => {
+    return this.exec((db) => (db as unknown as { transaction<R>(fn: (tx: DrizzleStoreDatabase) => Promise<R>): Promise<R> }).transaction(async (tx) => {
       // A select without a FROM clause is only a builder and never runs: give it a source so the lock is actually taken.
       await tx.select({ locked: sql`pg_advisory_xact_lock(hashtextextended(${key}, ${TASK_LOCK_SEED}))` }).from(sql`(select 1) as "lk"`)
       return run(tx)
-    })
+    }))
   }
 
   private log(entry: StoreLog): void {
@@ -184,25 +224,36 @@ export class DrizzleA2AV1TaskStore implements TaskStore {
         setWhere: and(
           eq(a2aV1Tasks.tenantId, scope.tenantId), eq(a2aV1Tasks.ownerKey, scope.ownerKey),
           or(notInArray(a2aV1Tasks.state, TERMINAL), sql`${a2aV1Tasks.task} = excluded.task`),
-          ...(this.cancelHoldBack ? [heldBack()] : [])
+          ...(this.cancelHoldBack ? [heldBack()] : []),
+          ...(fenced && state === 'TASK_STATE_CANCELED' ? [fencedCancel()] : []),
+          ...(fenced && !terminal ? [stateRule(typeof begun === 'string' ? begun : undefined)] : []),
         )!,
       }).returning({ id: a2aV1Tasks.id })
     }
+    const fenced = this.opts.fence !== undefined
+    const terminal = TERMINAL.includes(state)
+    const begun = context.state.get(BEGUN_OPERATION_KEY_STATE)
     // M3b round 2: a CANCELED save of a hold-back store waits for the same per-task lock as the cancel claim, so a save that was blocked on the
     // task row cannot commit CANCELED after a claim committed (the predicate is evaluated by a statement that starts after the lock is held).
-    const rows = this.cancelHoldBack && state === 'TASK_STATE_CANCELED' ? await this.withTaskLock(scope, snapshot.id, write) : await write(this.db)
+    // Fence mode: every non-terminal save too (R-STATE must see every committed begin).
+    const locked = (this.cancelHoldBack && state === 'TASK_STATE_CANCELED') || (fenced && !terminal)
+    const rows = locked ? await this.withTaskLock(scope, snapshot.id, write) : await this.exec(write)
     if (rows.length === 0) this.log({ level: 'warn', operation: 'a2a.v1.store.terminal-write' })
   }
 
   async load(taskId: string, context: ServerCallContext): Promise<Task | undefined> {
     const scope = this.scope(context)
-    const rows = await this.db.select().from(a2aV1Tasks).where(and(
+    const rows = await this.exec((db) => db.select().from(a2aV1Tasks).where(and(
       eq(a2aV1Tasks.tenantId, scope.tenantId), eq(a2aV1Tasks.ownerKey, scope.ownerKey), eq(a2aV1Tasks.id, taskId)
-    )).limit(1)
+    )).limit(1) as unknown as Promise<unknown[]>)
     return rows.length ? this.decode(rows[0]) : undefined
   }
 
   async list(params: ListTasksRequest, context: ServerCallContext): Promise<ListTasksResponse> {
+    return this.exec((db) => this.listOn(db, params, context))
+  }
+
+  private async listOn(db: DrizzleStoreDatabase, params: ListTasksRequest, context: ServerCallContext): Promise<ListTasksResponse> {
     const scope = this.scope(context)
     const requested = params.pageSize ?? 50
     if (!Number.isInteger(requested) || requested < 1) throw new Error('Internal server error')
@@ -222,7 +273,7 @@ export class DrizzleA2AV1TaskStore implements TaskStore {
     // totalSize is the count of STORED rows matching the scope and filters. A malformed row that decode() drops from the
     // page is still counted: counting only decodable rows would need the whole scoped set decoded and would undo the SQL
     // bound above (pinned by G1.15).
-    const counted = await this.db.select({ total: sql`count(*)` }).from(a2aV1Tasks).where(and(...conditions))
+    const counted = await db.select({ total: sql`count(*)` }).from(a2aV1Tasks).where(and(...conditions))
     const first = counted[0]
     const totalSize = Number(record(first) ? first.total : Number.NaN)
     if (!Number.isSafeInteger(totalSize) || totalSize < 0) throw new Error('Internal server error')
@@ -246,7 +297,7 @@ export class DrizzleA2AV1TaskStore implements TaskStore {
         }
       } catch { throw new Error('Internal server error') }
     }
-    const rows = await this.db.select().from(a2aV1Tasks).where(and(...pageConditions))
+    const rows = await db.select().from(a2aV1Tasks).where(and(...pageConditions))
       .orderBy(sql`${a2aV1Tasks.statusTimestamp} desc nulls last`, desc(a2aV1Tasks.id))
       .limit(pageSize + 1)
     const pageRows = rows.slice(0, pageSize)
@@ -306,8 +357,14 @@ export function recoveredTaskPayload(
  * if the UPDATE waits on the task-row lock (for example behind the SDK's own save); that is safe only because every writer of the
  * operations table takes the same advisory lock, so no operation row can change while this transaction is running.
  */
+/** Fence mode: whether any generation of the task holds a granted execution lock (DES 1.2 `LIVE`). Caller holds the per-task lock. */
+export async function taskIsLive(db: DrizzleStoreDatabase, scope: RecoveryScope, taskId: string): Promise<boolean> {
+  const rows = await db.select({ live: liveTask(sql`${scope.tenantId}`, sql`${scope.ownerKey}`, sql`${taskId}`) }).from(sql`(select 1) as "lk"`)
+  return (rows[0] as { live?: unknown } | undefined)?.live === true
+}
+
 export async function writeRecoveredTask(
-  db: DrizzleStoreDatabase, scope: RecoveryScope, taskId: string, payload: Record<string, unknown>, token: string,
+  db: DrizzleStoreDatabase, scope: RecoveryScope, taskId: string, payload: Record<string, unknown>, token: string, fenced = false,
 ): Promise<boolean> {
   const snapshot = Task.fromJSON(payload)
   const state = taskStateToJSON(snapshot.status!.state)
@@ -322,6 +379,8 @@ export async function writeRecoveredTask(
   }).where(and(
     eq(a2aV1Tasks.tenantId, scope.tenantId), eq(a2aV1Tasks.ownerKey, scope.ownerKey), eq(a2aV1Tasks.id, taskId),
     notInArray(a2aV1Tasks.state, TERMINAL), fence,
+    // Fence mode (I1): the same liveness test inside the write statement itself.
+    ...(fenced ? [sql`not ${liveTask(...taskCols())}`] : []),
   )!).returning({ id: a2aV1Tasks.id })
   return rows.length > 0
 }
