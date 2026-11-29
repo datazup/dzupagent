@@ -108,6 +108,48 @@ function slowExecutor(
   };
 }
 
+/**
+ * Executor whose runs stay open until the test calls `release()`, so a test
+ * can observe in-flight delegations without racing a fixed delay against the
+ * `vi.waitFor` poll (under load a timed executor can finish before the poll).
+ */
+function gatedExecutor(
+  store: InMemoryRunStore,
+  output: unknown = "gated result",
+): { executor: DelegationExecutor; release: () => void } {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const executor: DelegationExecutor = async (
+    runId,
+    _agentId,
+    _input,
+    signal,
+  ) => {
+    await new Promise<void>((resolve, reject) => {
+      if (signal.aborted) {
+        reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+        return;
+      }
+      signal.addEventListener(
+        "abort",
+        () => {
+          reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+        },
+        { once: true },
+      );
+      void gate.then(resolve);
+    });
+    await store.update(runId, {
+      status: "completed",
+      output,
+      completedAt: new Date(),
+    });
+  };
+  return { executor, release };
+}
+
 function makeRequest(
   overrides: Partial<DelegationRequest> = {},
 ): DelegationRequest {
@@ -433,7 +475,7 @@ describe("SimpleDelegationTracker", () => {
   // -----------------------------------------------------------------------
   describe("multiple concurrent delegations", () => {
     it("tracks multiple active delegations simultaneously", async () => {
-      const executor = slowExecutor(store, 100, "concurrent result");
+      const { executor, release } = gatedExecutor(store, "concurrent result");
       const tracker = new SimpleDelegationTracker({
         runStore: store,
         eventBus,
@@ -444,7 +486,7 @@ describe("SimpleDelegationTracker", () => {
       const p2 = tracker.delegate(makeRequest({ targetAgentId: "agent-api" }));
       const p3 = tracker.delegate(makeRequest({ targetAgentId: "agent-ui" }));
 
-      // Give them time to start
+      // Give them time to start; the gate holds all three open meanwhile
       await vi.waitFor(() => {
         expect(tracker.getActiveDelegations().length).toBe(3);
       });
@@ -455,7 +497,8 @@ describe("SimpleDelegationTracker", () => {
       const agentIds = active.map((d) => d.request.targetAgentId).sort();
       expect(agentIds).toEqual(["agent-api", "agent-db", "agent-ui"]);
 
-      // Wait for all to complete
+      // Let the three delegations finish, then wait for all to complete
+      release();
       const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
 
       expect(r1.success).toBe(true);

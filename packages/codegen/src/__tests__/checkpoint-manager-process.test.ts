@@ -395,104 +395,93 @@ describe('CheckpointManager deterministic cross-process qualification', () => {
     expect(await manager.inspectRecoveryDetailed(workDir)).toEqual({ status: 'clean' })
   })
 
-  it('classifies and recovers the normalized interruption matrix twice', async () => {
-    const runMatrix = async (run: number) => {
-      const evidence: Array<{ phase: string; state: string; outcome: string }> = []
-      const phases: CheckpointTestPhase[] = [
-        'ownership_acquired',
-        'snapshot_started',
-        'snapshot_commit_object_written',
-        'snapshot_commit_written',
-        'snapshot_ref_written',
-        'snapshot_ref_published',
-        'snapshot_retention_completed',
-        'restore_started',
-        'restore_safety_ref_written',
-        'restore_safety_published',
-        'restore_mutation_started',
-        'restore_tree_applied',
-        'restore_target_verified',
-        'compaction_started',
-        'compaction_repacked',
-        'compaction_pruned',
-        'compaction_verified',
-      ]
+  // The normalized interruption matrix: every phase is interrupted, classified
+  // and recovered twice (run 1 and run 2), and both runs must produce the same
+  // row. One `it` per phase keeps each test far below its limit; the former
+  // single `it` walked all 17 phases twice (34 forked children) inside 120 s.
+  const interruptionMatrix: ReadonlyArray<{
+    phase: CheckpointTestPhase
+    state: string
+    outcome: string
+  }> = [
+    { phase: 'ownership_acquired', state: 'no_worktree_mutation', outcome: 'unpublished' },
+    { phase: 'snapshot_started', state: 'no_worktree_mutation', outcome: 'unpublished' },
+    { phase: 'snapshot_commit_object_written', state: 'no_worktree_mutation', outcome: 'unpublished' },
+    { phase: 'snapshot_commit_written', state: 'no_worktree_mutation', outcome: 'unpublished' },
+    { phase: 'snapshot_ref_written', state: 'no_worktree_mutation', outcome: 'published' },
+    { phase: 'snapshot_ref_published', state: 'no_worktree_mutation', outcome: 'published' },
+    { phase: 'snapshot_retention_completed', state: 'no_worktree_mutation', outcome: 'published' },
+    { phase: 'restore_started', state: 'restore_not_started', outcome: 'safety' },
+    { phase: 'restore_safety_ref_written', state: 'restore_not_started', outcome: 'safety' },
+    { phase: 'restore_safety_published', state: 'restore_not_started', outcome: 'safety' },
+    { phase: 'restore_mutation_started', state: 'restore_recovery_required', outcome: 'safety' },
+    { phase: 'restore_tree_applied', state: 'restore_recovery_required', outcome: 'safety' },
+    { phase: 'restore_target_verified', state: 'target_verified_cleanup_required', outcome: 'target' },
+    { phase: 'compaction_started', state: 'no_worktree_mutation', outcome: 'compacted' },
+    { phase: 'compaction_repacked', state: 'no_worktree_mutation', outcome: 'compacted' },
+    { phase: 'compaction_pruned', state: 'no_worktree_mutation', outcome: 'compacted' },
+    { phase: 'compaction_verified', state: 'no_worktree_mutation', outcome: 'compacted' },
+  ]
 
-      for (const phase of phases) {
-        const workDir = join(tempRoot, `run-${run}-${phase}-work`)
-        const baseDir = join(tempRoot, `run-${run}-${phase}-store`)
-        await mkdir(workDir)
-        await writeFile(join(workDir, 'file.txt'), phase.startsWith('restore_') ? 'target' : 'snapshot')
-        const manager = new CheckpointManager({ baseDir })
+  const runMatrixPhase = async (run: number, phase: CheckpointTestPhase) => {
+    const workDir = join(tempRoot, `run-${run}-${phase}-work`)
+    const baseDir = join(tempRoot, `run-${run}-${phase}-store`)
+    await mkdir(workDir)
+    await writeFile(join(workDir, 'file.txt'), phase.startsWith('restore_') ? 'target' : 'snapshot')
+    const manager = new CheckpointManager({ baseDir })
 
-        let child: ChildProcess
-        if (phase.startsWith('restore_')) {
-          const target = await manager.ensureCheckpointDetailed(workDir, 'target')
-          expect(target.status).toBe('created')
-          if (target.status !== 'created') throw new Error('target checkpoint missing')
-          await writeFile(join(workDir, 'file.txt'), 'current')
-          child = await startChild({
-            type: 'start', operation: 'restore', workDir, baseDir,
-            checkpointId: target.checkpointId, pausePhase: phase,
-          })
-        } else if (phase.startsWith('compaction_')) {
-          await manager.ensureCheckpointDetailed(workDir, 'compaction baseline')
-          child = await startChild({
-            type: 'start', operation: 'compact', workDir, baseDir, pausePhase: phase,
-          })
-        } else {
-          child = await startChild({
-            type: 'start', operation: 'snapshot', workDir, baseDir, pausePhase: phase,
-          })
-        }
-
-        await killAtPhase(child, phase)
-        const inspection = await manager.inspectRecoveryDetailed(workDir)
-        expect(inspection.status).toBe('recovery_required')
-        if (inspection.status !== 'recovery_required') throw new Error('inspection missing')
-        expect(inspection.state).not.toBe('ambiguous')
-        const recovered = await manager.recoverDetailed(workDir, {
-          recoveryToken: inspection.recoveryToken,
-          operatorConfirmedAbandoned: true,
-        })
-        expect(recovered.status).toBe('recovered')
-        expect((await manager.inspectRecoveryDetailed(workDir)).status).toBe('clean')
-
-        const content = await readFile(join(workDir, 'file.txt'), 'utf8')
-        const outcome = phase === 'restore_target_verified'
-          ? (content === 'target' ? 'target' : 'unexpected')
-          : phase.startsWith('restore_')
-            ? (content === 'current' ? 'safety' : 'unexpected')
-            : phase.startsWith('compaction_')
-              ? 'compacted'
-            : (await manager.list(workDir)).length === 1 ? 'published' : 'unpublished'
-        evidence.push({ phase, state: inspection.state, outcome })
-        expect((await manager.compactDetailed(workDir)).status).toBe('compacted')
-      }
-      return evidence
+    let child: ChildProcess
+    if (phase.startsWith('restore_')) {
+      const target = await manager.ensureCheckpointDetailed(workDir, 'target')
+      expect(target.status).toBe('created')
+      if (target.status !== 'created') throw new Error('target checkpoint missing')
+      await writeFile(join(workDir, 'file.txt'), 'current')
+      child = await startChild({
+        type: 'start', operation: 'restore', workDir, baseDir,
+        checkpointId: target.checkpointId, pausePhase: phase,
+      })
+    } else if (phase.startsWith('compaction_')) {
+      await manager.ensureCheckpointDetailed(workDir, 'compaction baseline')
+      child = await startChild({
+        type: 'start', operation: 'compact', workDir, baseDir, pausePhase: phase,
+      })
+    } else {
+      child = await startChild({
+        type: 'start', operation: 'snapshot', workDir, baseDir, pausePhase: phase,
+      })
     }
 
-    const first = await runMatrix(1)
-    const second = await runMatrix(2)
-    expect(second).toEqual(first)
-    expect(first).toEqual([
-      { phase: 'ownership_acquired', state: 'no_worktree_mutation', outcome: 'unpublished' },
-      { phase: 'snapshot_started', state: 'no_worktree_mutation', outcome: 'unpublished' },
-      { phase: 'snapshot_commit_object_written', state: 'no_worktree_mutation', outcome: 'unpublished' },
-      { phase: 'snapshot_commit_written', state: 'no_worktree_mutation', outcome: 'unpublished' },
-      { phase: 'snapshot_ref_written', state: 'no_worktree_mutation', outcome: 'published' },
-      { phase: 'snapshot_ref_published', state: 'no_worktree_mutation', outcome: 'published' },
-      { phase: 'snapshot_retention_completed', state: 'no_worktree_mutation', outcome: 'published' },
-      { phase: 'restore_started', state: 'restore_not_started', outcome: 'safety' },
-      { phase: 'restore_safety_ref_written', state: 'restore_not_started', outcome: 'safety' },
-      { phase: 'restore_safety_published', state: 'restore_not_started', outcome: 'safety' },
-      { phase: 'restore_mutation_started', state: 'restore_recovery_required', outcome: 'safety' },
-      { phase: 'restore_tree_applied', state: 'restore_recovery_required', outcome: 'safety' },
-      { phase: 'restore_target_verified', state: 'target_verified_cleanup_required', outcome: 'target' },
-      { phase: 'compaction_started', state: 'no_worktree_mutation', outcome: 'compacted' },
-      { phase: 'compaction_repacked', state: 'no_worktree_mutation', outcome: 'compacted' },
-      { phase: 'compaction_pruned', state: 'no_worktree_mutation', outcome: 'compacted' },
-      { phase: 'compaction_verified', state: 'no_worktree_mutation', outcome: 'compacted' },
-    ])
-  }, 120_000)
+    await killAtPhase(child, phase)
+    const inspection = await manager.inspectRecoveryDetailed(workDir)
+    expect(inspection.status).toBe('recovery_required')
+    if (inspection.status !== 'recovery_required') throw new Error('inspection missing')
+    expect(inspection.state).not.toBe('ambiguous')
+    const recovered = await manager.recoverDetailed(workDir, {
+      recoveryToken: inspection.recoveryToken,
+      operatorConfirmedAbandoned: true,
+    })
+    expect(recovered.status).toBe('recovered')
+    expect((await manager.inspectRecoveryDetailed(workDir)).status).toBe('clean')
+
+    const content = await readFile(join(workDir, 'file.txt'), 'utf8')
+    const outcome = phase === 'restore_target_verified'
+      ? (content === 'target' ? 'target' : 'unexpected')
+      : phase.startsWith('restore_')
+        ? (content === 'current' ? 'safety' : 'unexpected')
+        : phase.startsWith('compaction_')
+          ? 'compacted'
+        : (await manager.list(workDir)).length === 1 ? 'published' : 'unpublished'
+    const evidence = { phase, state: inspection.state, outcome }
+    expect((await manager.compactDetailed(workDir)).status).toBe('compacted')
+    return evidence
+  }
+
+  describe('classifies and recovers the normalized interruption matrix twice', () => {
+    it.each(interruptionMatrix)('$phase', async (expected) => {
+      const first = await runMatrixPhase(1, expected.phase)
+      const second = await runMatrixPhase(2, expected.phase)
+      expect(second).toEqual(first)
+      expect(first).toEqual(expected)
+    })
+  })
 })
