@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentCard, SendMessageRequest, Task, TaskStatusUpdateEvent, taskStateToJSON } from '@a2a-js/sdk'
+import { AgentCard, SendMessageRequest, Task, TaskArtifactUpdateEvent, TaskStatusUpdateEvent, taskStateToJSON } from '@a2a-js/sdk'
 import {
   AgentEvent, DefaultExecutionEventBusManager, DefaultRequestHandler, InMemoryTaskStore, ServerCallContext,
   type AgentExecutionEvent, type AgentExecutor, type ExecutionEventBus, type RequestContext, type TaskStore,
@@ -117,6 +117,21 @@ const textOfEvent = (event: AgentExecutionEvent): string | undefined => {
   return content?.$case === 'text' ? content.value : undefined
 }
 
+const cancelTagged = (bus: ExecutionEventBus): ExecutionEventBus => new Proxy(bus, {
+  get(target, prop) {
+    if (prop === 'publish') {
+      return (event: AgentExecutionEvent) => {
+        if (event.kind !== 'statusUpdate' || !event.data.status?.message) return target.publish(event)
+        const copy = structuredClone(event)
+        copy.data.status!.message!.messageId = `cancel-${randomUUID()}`
+        return target.publish(copy)
+      }
+    }
+    const value = Reflect.get(target, prop) as unknown
+    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+  },
+})
+
 interface RpcResponse { result?: { task?: { status?: { state?: string } }; status?: { state?: string } }; error?: { code: number; message: string } }
 const resultState = (response: RpcResponse | undefined): string | undefined => response?.result?.task?.status?.state ?? response?.result?.status?.state
 
@@ -132,6 +147,7 @@ class TestFence implements A2AV1ExecutionFence {
   private tail: Promise<unknown> = Promise.resolve()
   private turnHolds: Array<{ reached: Gate; release: Gate }> = []
   private statementHolds: Array<{ test: (text: string) => boolean; reached: Gate; release: Gate }> = []
+  private failures: Array<{ test: RegExp; mode: 'unsent' | 'after' }> = []
 
   constructor(readonly client: PgClient, readonly lockTimeoutMs: number) {
     const query = client.query.bind(client) as (...args: unknown[]) => Promise<unknown>
@@ -139,6 +155,13 @@ class TestFence implements A2AV1ExecutionFence {
       const config = args[0] as string | { text?: string } | undefined
       const text = typeof config === 'string' ? config : config?.text ?? ''
       this.log.push(text)
+      const failing = typeof args[args.length - 1] === 'function' ? -1 : this.failures.findIndex((failure) => failure.test.test(text))
+      if (failing >= 0) {
+        // Fault injection with a surviving backend: SQLSTATE 57014 either before the statement is sent or after it ran.
+        const [failure] = this.failures.splice(failing, 1)
+        const fault = () => Object.assign(new Error('canceling statement due to user request'), { code: '57014' })
+        return failure!.mode === 'unsent' ? Promise.reject(fault()) : query(...args).then(() => { throw fault() })
+      }
       const index = typeof args[args.length - 1] === 'function' ? -1 : this.statementHolds.findIndex((hold) => hold.test(text))
       if (index < 0) return query(...args)
       const [hold] = this.statementHolds.splice(index, 1)
@@ -161,6 +184,9 @@ class TestFence implements A2AV1ExecutionFence {
     })
   }
 
+  /** The next statement matching `test` fails with SQLSTATE 57014; the backend stays alive. */
+  failStatement(test: RegExp, mode: 'unsent' | 'after'): void { this.failures.push({ test, mode }) }
+
   /** The next turn waits before it is queued (other turns keep running). */
   holdNextTurn(): { reached: Promise<void>; release: () => void } {
     const hold = { reached: gateOf(), release: gateOf() }
@@ -176,7 +202,8 @@ class TestFence implements A2AV1ExecutionFence {
   }
 }
 
-type SaveRecord = { ctx: ServerCallContext; state: string; key?: string; text?: string }
+type SaveRecord = { ctx: ServerCallContext; state: string; key?: string; text?: string; artifacts: string[]; done: boolean }
+const isBarrier = (save: SaveRecord): boolean => save.artifacts.some((id) => id.startsWith('barrier-'))
 type StoreHold = { match: (phase: 'load' | 'save', task: Task | undefined, context: ServerCallContext) => boolean; after: boolean; reached: Gate; release: Gate }
 
 /** Wraps the fenced store (it forwards the markers createA2AV1Handler checks) with one-shot holds and a save log. */
@@ -203,11 +230,16 @@ class HookStore implements TaskStore {
 
   async save(task: Task, context: ServerCallContext): Promise<void> {
     const content = task.status?.message?.parts[0]?.content
-    this.saves.push({ ctx: context, state: taskStateToJSON(task.status!.state), key: context.state.get(BEGUN) as string | undefined, text: content?.$case === 'text' ? content.value : undefined })
+    const record: SaveRecord = {
+      ctx: context, state: taskStateToJSON(task.status!.state), key: context.state.get(BEGUN) as string | undefined,
+      text: content?.$case === 'text' ? content.value : undefined, artifacts: (task.artifacts ?? []).map((artifact) => artifact.artifactId), done: false,
+    }
+    this.saves.push(record)
     this.inflight++
     try {
       await this.point('save', false, task, context)
       await this.inner.save(task, context)
+      record.done = true
       await this.point('save', true, task, context)
     } finally { this.inflight-- }
   }
@@ -254,7 +286,8 @@ class Script implements AgentExecutor {
     return this.entered[index]!.promise
   }
 
-  async cancelTask(taskId: string, bus: ExecutionEventBus): Promise<void> { await this.cancel(taskId, bus) }
+  /** Every status the host publishes on a cancel view carries a `cancel-` message id, so the audit can see cancel-origin writes of any state. */
+  async cancelTask(taskId: string, bus: ExecutionEventBus): Promise<void> { await this.cancel(taskId, cancelTagged(bus)) }
 }
 
 describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgres (DES 1-3, O17C)', () => {
@@ -322,13 +355,17 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await primary.query('select pg_sleep(0.005)')
     }
   }
-  /** The store's in-flight count stayed zero for several round trips: nothing is left in the SDK's save pipeline. */
-  const quiet = async (...stores: HookStore[]) => {
-    let calm = 0
-    while (calm < 6) {
-      await primary.query('select pg_sleep(0.01)')
-      calm = stores.every((store) => store.inflight === 0) ? calm + 1 : 0
-    }
+  /**
+   * Queue-drain barrier (CF-CODE-04): publish an artifact marker on the request's own lane and wait until that request's
+   * ResultManager saved it. The queue is FIFO and the ResultManager processes it sequentially, so every event delivered to the
+   * lane before the marker has been processed. The marker carries no state, so it cannot mask a state assertion.
+   */
+  const drained = async (h: Host, call: Call, requestContext: ServerCallContext) => {
+    const id = `barrier-${randomUUID()}`
+    call.bus.publish(AgentEvent.artifactUpdate(TaskArtifactUpdateEvent.fromJSON({
+      taskId: call.rc.taskId, contextId: call.rc.contextId, artifact: { artifactId: id, parts: [{ text: 'barrier', mediaType: 'text/plain' }] },
+    })))
+    await until(() => h.store.saves.some((save) => save.ctx === requestContext && save.done && save.artifacts.includes(id)), 'queue drained to the barrier')
   }
 
   const send = (h: Host, c: ServerCallContext, message: { messageId: string; taskId?: string; text?: string }, immediate = false) => h.v1.handler.handle({
@@ -411,6 +448,7 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       .start()
     connection = { host: container.getHost(), port: container.getMappedPort(5432), user: 'test', password: 'test', database: 'testdb' }
     pg = await import('pg')
+    const listened = new WeakSet<object>()
     HookPool = class extends pg.Pool {
       private connectHolds: Array<{ reached: Gate; release: Gate }> = []
       holdNextConnect() {
@@ -420,8 +458,11 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       }
       override connect(...args: unknown[]): never {
         if (typeof args[0] === 'function') return (super.connect as (...a: unknown[]) => never)(...args)
-        // A checked-out client whose backend a test terminates must not raise an unhandled 'error' event.
-        const listen = (client: PgModule.PoolClient) => { client.on('error', noop); return client }
+        // A checked-out client whose backend a test terminates must not raise an unhandled 'error' event: one listener per physical client.
+        const listen = (client: PgModule.PoolClient) => {
+          if (!listened.has(client)) { listened.add(client); client.on('error', noop) }
+          return client
+        }
         const hold = this.connectHolds.shift()
         if (!hold) return super.connect().then(listen) as never
         hold.reached.open()
@@ -439,7 +480,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       begin
         if NEW.state in ('TASK_STATE_FAILED', 'TASK_STATE_CANCELED', 'TASK_STATE_COMPLETED', 'TASK_STATE_REJECTED')
            and (TG_OP = 'INSERT' or OLD.state is distinct from NEW.state)
-           and (NEW.state = 'TASK_STATE_CANCELED' or coalesce(NEW.task #>> '{status,message,messageId}', '') like 'recovery-%') then
+           and (NEW.state = 'TASK_STATE_CANCELED' or coalesce(NEW.task #>> '{status,message,messageId}', '') like 'recovery-%'
+                or coalesce(NEW.task #>> '{status,message,messageId}', '') like 'cancel-%') then
           insert into fence_audit (task_id, state, holders)
           select NEW.id, NEW.state, count(*)::int from a2a_v1_operations g join pg_locks l on l.locktype = 'advisory' and l.granted
             and l.objsubid = 2 and l.database = (select oid from pg_database where datname = current_database())
@@ -716,8 +758,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(await scan(c.recovery)).toHaveLength(1)
       expect(await stateOf('dupd')).toBe('TASK_STATE_FAILED')
       resume.open()
+      // A blocking response settles only after its queue was drained and every event processed.
       await original
-      await quiet(a.store)
       expect(await stateOf('dupd')).toBe('TASK_STATE_FAILED')
       expect((await audit('dupd')).map((row) => row.holders)).toEqual([0])
     })
@@ -966,7 +1008,6 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
         parked.open()
         if (order === 'begin-first') { nSave.release(); await nResponse }
         await bResponse
-        await quiet(a.store)
         expect(await stateOf(id), order).toBe('TASK_STATE_WORKING')
         expect(await scan(c.recovery)).toHaveLength(1)
         expect(await stateOf(id)).toBe('TASK_STATE_FAILED')
@@ -1101,10 +1142,10 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(resultState(await aResponse)).toBe('TASK_STATE_INPUT_REQUIRED')
       const bCall = await a.script.nth(0)
       expect(bCall.rc.userMessage.messageId).toBe('oi-b')
-      await quiet(a.store)
-      // B's lane delivered nothing from A's lane, and no save under B's key carried A's snapshot.
-      expect(bCall.events).toEqual([])
-      expect(a.store.saves.filter((save) => save.ctx === cb && save.key !== undefined)).toEqual([])
+      await drained(a, bCall, cb)
+      // B's lane delivered nothing from A's lane (only B's own barrier), and no save under B's key carried A's snapshot.
+      expect(bCall.events.filter((event) => event.kind !== 'artifactUpdate')).toEqual([])
+      expect(a.store.saves.filter((save) => save.ctx === cb && save.key !== undefined && !isBarrier(save))).toEqual([])
       expect(await stateOf('oi')).toBe('TASK_STATE_WORKING')
       await kill(a)
       parked.open()
@@ -1145,8 +1186,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       const bCall = await a.script.nth(1)
       expect(await stateOf('la')).toBe('TASK_STATE_WORKING')
       bLater.release()
-      await quiet(a.store)
-      expect(bCall.events).toEqual([])
+      await drained(a, bCall, cb)
+      expect(bCall.events.filter((event) => event.kind !== 'artifactUpdate')).toEqual([])
       expect(bResponse.settled()).toBe(false)
       await kill(a)
       bParked.open()
@@ -1167,10 +1208,11 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
         await done.promise
         call.bus.publish(statusEvent('bus', call.rc.contextId, 'TASK_STATE_COMPLETED', 'done'))
       }
-      const live = send(a, ctx(), { messageId: 'bus-n', taskId: 'bus' }, true)
+      const cl = ctx()
+      const live = send(a, cl, { messageId: 'bus-n', taskId: 'bus' }, true)
       const call = await a.script.nth(0)
       await live
-      await quiet(a.store)
+      await until(() => a.store.saves.some((save) => save.text === 'step-1' && save.done), 'live step-1 saved')
       const cr = ctx()
       // The refused request reloads WORKING step-1; the live execution then saves AUTH_REQUIRED before the republication.
       let loads = 0
@@ -1182,9 +1224,10 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       reloaded.release()
       const answer = await within(refused.promise, 5000)
       expect(answer.ok && resultState(answer.value)).toBe('TASK_STATE_WORKING')
-      await quiet(a.store)
+      // The refused response settled after its own queue drained; the live lane's queue drains to a barrier.
+      await drained(a, call, cl)
       expect(await stateOf('bus')).toBe('TASK_STATE_AUTH_REQUIRED')
-      expect(call.events.map(stateOfEvent)).toEqual(['TASK_STATE_WORKING', 'TASK_STATE_AUTH_REQUIRED'])
+      expect(call.events.filter((event) => event.kind !== 'artifactUpdate').map(stateOfEvent)).toEqual(['TASK_STATE_WORKING', 'TASK_STATE_AUTH_REQUIRED'])
       done.open()
       await until(async () => (await stateOf('bus')) === 'TASK_STATE_COMPLETED', 'live COMPLETED saved')
       expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
@@ -1265,8 +1308,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       const cx = ctx()
       const xResponse = await send(a, cx, { messageId: 'ld-x', taskId: 'ld' })
       expect(resultState(xResponse)).toBe('TASK_STATE_AUTH_REQUIRED')
+      // The AUTH_REQUIRED snapshot is resolved only after that event was processed (saved).
       const xCall = a.script.calls[0]!
-      await quiet(a.store)
       expect(await a.recovery.releaseExecution(xCall.handle!)).toBe(true)
       const aResponse = tracked(send(a, ctx(), { messageId: 'ld-a', taskId: 'ld' }))
       const aCall = await a.script.nth(1)
@@ -1276,9 +1319,10 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
       const canceling = cancel(a, ctx(), 'ld')
       await published.promise
-      await quiet(a.store)
+      // X's lane is kept at AUTH_REQUIRED and its queue still drains: a barrier on X's own lane proves what it processed.
+      await drained(a, xCall, cx)
       expect(aCall.events.map(textOfEvent)).toEqual(['cancel-a'])
-      expect(a.store.saves.filter((save) => save.ctx === cx)).toHaveLength(xSavesBefore)
+      expect(a.store.saves.filter((save) => save.ctx === cx && !isBarrier(save))).toHaveLength(xSavesBefore)
       await canceling
       await aResponse.promise
       expect(await a.recovery.releaseExecution(aCall.handle!)).toBe(true)
@@ -1290,7 +1334,8 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       const c = await host('C')
       await seedIdle(a, 'le', 'TASK_STATE_WORKING')
       const finish = gateOf()
-      a.script.run = async (call) => { await finish.promise; call.bus.publish(statusEvent('le', call.rc.contextId, 'TASK_STATE_COMPLETED', 'a-completed')) }
+      const completedPublished = gateOf()
+      a.script.run = async (call) => { await finish.promise; call.bus.publish(statusEvent('le', call.rc.contextId, 'TASK_STATE_COMPLETED', 'a-completed')); completedPublished.open() }
       const hostCancel = gateOf()
       a.script.cancel = async (taskId, bus) => { await hostCancel.promise; bus.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_CANCELED', 'late-cancel')) }
       a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
@@ -1303,7 +1348,9 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       expect(resultState(await live)).toBe('TASK_STATE_CANCELED')
       await canceling
       finish.open()
-      await quiet(a.store)
+      // A's queue stopped at the CANCELED it received, so its lane drops the COMPLETED synchronously (SDK queue: stopped => ignored).
+      await completedPublished.promise
+      expect(call.events.map(textOfEvent)).toEqual(['late-cancel', 'a-completed'])
       expect(await stateOf('le')).toBe('TASK_STATE_WORKING')
       expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
       c.inspect = () => ({ status: 'terminal', receiptRef: digest('3'), terminal: { state: 'completed', parts: [{ text: 'worker done' }] } })
@@ -1499,7 +1546,6 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       const xResponse = await send(a, ctx(), { messageId: 'lj7-x', taskId: 'lj7' })
       expect(resultState(xResponse)).toBe('TASK_STATE_INPUT_REQUIRED')
       const xCall = a.script.calls[a.script.calls.length - 1]!
-      await quiet(a.store)
       expect(await a.recovery.releaseExecution(xCall.handle!)).toBe(true)
       const stopB = gateOf()
       b.script.run = async () => { await stopB.promise }
@@ -1537,7 +1583,6 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await claim.reached
       aEnd.open()
       expect(resultState(await aResponse)).toBe('TASK_STATE_AUTH_REQUIRED')
-      await quiet(a.store)
       expect(await a.recovery.releaseExecution(aCall.handle!)).toBe(true)
       const bResponse = send(a, ctx(), { messageId: 'l9-b', taskId: 'l9' })
       const bCall = await a.script.nth(1)
@@ -1681,6 +1726,214 @@ describe.skipIf(gate.shouldSkip)('A2A v1 carrier execution fence on real Postgre
       await unlocked.promise
       expect(await ops('tcu')).toHaveLength(2)
       expect(await a.recovery.releaseExecution(result.execution!)).toBe(true)
+    })
+  })
+
+  describe('CF-CODE-01: in fence mode the cancel channel carries CANCELED only; every other cancel-origin terminal is dropped at the view', () => {
+    const OTHER_TERMINALS = ['TASK_STATE_FAILED', 'TASK_STATE_COMPLETED', 'TASK_STATE_REJECTED']
+
+    it.each(OTHER_TERMINALS)('(a) %s published by the host cancelTask while the claimed generation is live never commits; the execution persists its own result', async (state) => {
+      const a = await host('A')
+      const id = `cta-${state.slice(11).toLowerCase()}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      const finish = gateOf()
+      a.script.run = async (call) => { await finish.promise; call.bus.publish(statusEvent(id, call.rc.contextId, 'TASK_STATE_COMPLETED', 'own-result')) }
+      a.script.cancel = async (taskId, bus) => { bus.publish(statusEvent(taskId, `ctx-${taskId}`, state, 'cancel-terminal')) }
+      a.inspect = () => ({ status: 'running', receiptRef: digest('1') })
+      const live = send(a, ctx(), { messageId: `${id}-n`, taskId: id })
+      const call = await a.script.nth(0)
+      // The claim route: the view ends its own drain, the SDK reload is not CANCELED, the inspect says running: the stored task.
+      const answer = await cancel(a, ctx(), id)
+      expect(resultState(answer)).toBe('TASK_STATE_WORKING')
+      expect(await stateOf(id)).toBe('TASK_STATE_WORKING')
+      expect(call.events).toEqual([])
+      expect((await ops(id))[1]).toMatchObject({ state: 'cancel_pending', recoveryState: 'recovery_required' })
+      finish.open()
+      expect(resultState(await live)).toBe('TASK_STATE_COMPLETED')
+      expect(await stateOf(id)).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
+      // No cancel-origin or recovery terminal of any state was written (the execution's own COMPLETED is not one).
+      expect(await audit(id)).toEqual([])
+    })
+
+    it.each(OTHER_TERMINALS)('(b) %s published after the claim expired and a generation B began: no terminal while B is locked; B consumes and persists its own result', async (state) => {
+      const a = await host('A')
+      const id = `ctb-${state.slice(11).toLowerCase()}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      const aEnd = gateOf()
+      const bEnd = gateOf()
+      a.script.run = async (call) => {
+        // AUTH_REQUIRED, not INPUT_REQUIRED: an interrupted INPUT_REQUIRED end reaches the bound cancel view (L2) and stops the
+        // cancel request's queue (SDK stop rule), which would never consume the delayed publication.
+        if (call.rc.userMessage.messageId === `${id}-a`) { await aEnd.promise; call.bus.publish(statusEvent(id, call.rc.contextId, 'TASK_STATE_AUTH_REQUIRED')); return }
+        await bEnd.promise
+        call.bus.publish(statusEvent(id, call.rc.contextId, 'TASK_STATE_COMPLETED', 'b-completed'))
+      }
+      const hostCancel = gateOf()
+      a.script.cancel = async (taskId, bus) => { await hostCancel.promise; bus.publish(statusEvent(taskId, `ctx-${taskId}`, state, 'stale-cancel-terminal')) }
+      a.inspect = () => ({ status: 'stopped', receiptRef: digest('4') })
+      const aResponse = send(a, ctx(), { messageId: `${id}-a`, taskId: id })
+      const aCall = await a.script.nth(0)
+      const canceling = tracked(cancel(a, ctx(), id))
+      await until(async () => (await ops(id))[1]?.state === 'cancel_pending', 'claim')
+      aEnd.open()
+      expect(resultState(await aResponse)).toBe('TASK_STATE_AUTH_REQUIRED')
+      expect(await a.recovery.releaseExecution(aCall.handle!)).toBe(true)
+      await expireClaim(id)
+      const bResponse = send(a, ctx(), { messageId: `${id}-b`, taskId: id })
+      const bCall = await a.script.nth(1)
+      expect(await stateOf(id)).toBe('TASK_STATE_WORKING')
+      hostCancel.open()
+      // C's flow: drain ended by the view, reload WORKING, inspect `stopped`, the write sees B live ('live', recovery_required).
+      const answer = await canceling.promise
+      expect(answer.result).toMatchObject({ status: { state: 'TASK_STATE_WORKING' } })
+      expect(await stateOf(id)).toBe('TASK_STATE_WORKING')
+      expect(bCall.events).toEqual([])
+      bEnd.open()
+      expect(resultState(await bResponse)).toBe('TASK_STATE_COMPLETED')
+      expect(await stateOf(id)).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(bCall.handle!)).toBe(true)
+      expect(await audit(id)).toEqual([])
+    })
+
+    it.each(OTHER_TERMINALS)('(c) %s on the unbound view of the unclaimed AUTH_REQUIRED route while the target holds its lock never commits (-32002)', async (state) => {
+      const a = await host('A')
+      const id = `ctc-${state.slice(11).toLowerCase()}`
+      await seedIdle(a, id, 'TASK_STATE_WORKING')
+      const stopped = gateOf()
+      a.script.run = async (call) => { call.bus.publish(statusEvent(id, call.rc.contextId, 'TASK_STATE_AUTH_REQUIRED', 'needs-auth')); await stopped.promise }
+      a.script.cancel = async (taskId, bus) => { bus.publish(statusEvent(taskId, `ctx-${taskId}`, state, 'unbound-terminal')) }
+      expect(resultState(await send(a, ctx(), { messageId: `${id}-n`, taskId: id }))).toBe('TASK_STATE_AUTH_REQUIRED')
+      const call = a.script.calls[0]!
+      const answer = await cancel(a, ctx(), id)
+      expect(answer.error?.code).toBe(-32002)
+      expect(await stateOf(id)).toBe('TASK_STATE_AUTH_REQUIRED')
+      stopped.open()
+      expect(await a.recovery.releaseExecution(call.handle!)).toBe(true)
+      expect(await audit(id)).toEqual([])
+    })
+
+    it('non-terminal cancel-origin statuses after B began (AUTH_REQUIRED, INPUT_REQUIRED) never change B\'s state (R-STATE); CANCELED stays fenced', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'ctn', 'TASK_STATE_WORKING')
+      const aEnd = gateOf()
+      const bEnd = gateOf()
+      a.script.run = async (call) => {
+        if (call.rc.userMessage.messageId === 'ctn-a') { await aEnd.promise; call.bus.publish(statusEvent('ctn', call.rc.contextId, 'TASK_STATE_AUTH_REQUIRED')); return }
+        await bEnd.promise
+        call.bus.publish(statusEvent('ctn', call.rc.contextId, 'TASK_STATE_COMPLETED', 'b-completed'))
+      }
+      const hostCancel = gateOf()
+      a.script.cancel = async (taskId, bus) => {
+        await hostCancel.promise
+        bus.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_AUTH_REQUIRED', 'cancel-auth'))
+        bus.publish(statusEvent(taskId, `ctx-${taskId}`, 'TASK_STATE_INPUT_REQUIRED', 'cancel-input'))
+      }
+      a.inspect = () => ({ status: 'stopped', receiptRef: digest('4') })
+      const aResponse = send(a, ctx(), { messageId: 'ctn-a', taskId: 'ctn' })
+      const aCall = await a.script.nth(0)
+      const cc = ctx()
+      const canceling = cancel(a, cc, 'ctn')
+      await until(async () => (await ops('ctn'))[1]?.state === 'cancel_pending', 'claim')
+      aEnd.open()
+      expect(resultState(await aResponse)).toBe('TASK_STATE_AUTH_REQUIRED')
+      expect(await a.recovery.releaseExecution(aCall.handle!)).toBe(true)
+      await expireClaim('ctn')
+      const bResponse = send(a, ctx(), { messageId: 'ctn-b', taskId: 'ctn' })
+      const bCall = await a.script.nth(1)
+      hostCancel.open()
+      expect((await canceling).result).toMatchObject({ status: { state: 'TASK_STATE_WORKING' } })
+      // The cancel request's own ResultManager saved both host statuses without a key: both state changes were dropped.
+      expect(a.store.saves.filter((save) => save.ctx === cc && save.text?.startsWith('cancel-')).map((save) => save.state)).toEqual(['TASK_STATE_AUTH_REQUIRED', 'TASK_STATE_INPUT_REQUIRED'])
+      expect(await stateOf('ctn')).toBe('TASK_STATE_WORKING')
+      expect(bCall.events).toEqual([])
+      bEnd.open()
+      expect(resultState(await bResponse)).toBe('TASK_STATE_COMPLETED')
+      expect(await a.recovery.releaseExecution(bCall.handle!)).toBe(true)
+    })
+  })
+
+  describe('CF-CODE-02: a release is consumed only once its unlock is confirmed', () => {
+    it('(a) an unlock that fails before it ran keeps the handle retryable: the retry releases; a new begin and a recovery pass behave', async () => {
+      const a = await host('A')
+      const c = await host('C')
+      const live = await seedLive(a, 'rla', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
+      await expect(a.recovery.releaseExecution(live.execution!)).rejects.toBeDefined()
+      expect(a.fence.errors).toEqual(['A2A_FENCE_RELEASE_FAILED'])
+      expect(await holders('rla')).toEqual([a.pid])
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(true)
+      expect(await holders('rla')).toEqual([])
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(false)
+      const next = await a.recovery.begin(ctx(), 'rla', 'rla-2')
+      expect(await holders('rla')).toEqual([a.pid])
+      expect(await a.recovery.releaseExecution(next.execution!)).toBe(true)
+      expect((await scan(c.recovery)).map((row) => row.operationKey)).toEqual([next.operationKey])
+      expect(await stateOf('rla')).toBe('TASK_STATE_FAILED')
+    })
+
+    it('(b) an unlock that ran but reported an error is confirmed by the session\'s own pg_locks: released, handle spent', async () => {
+      const a = await host('A')
+      const live = await seedLive(a, 'rlb', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/pg_advisory_unlock\(/u, 'after')
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(true)
+      expect(await holders('rlb')).toEqual([])
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(false)
+    })
+
+    it('(c) an unconfirmable outcome retires the fence session: the host is told, the instance begins nothing more, the host drops the session and recovery proceeds', async () => {
+      const a = await host('A')
+      const c = await host('C')
+      const live = await seedLive(a, 'rlc', 'TASK_STATE_WORKING')
+      await seedIdle(c, 'rlc-other', 'TASK_STATE_WORKING')
+      a.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
+      a.fence.failStatement(/pg_backend_pid\(\)/u, 'unsent')
+      await expect(a.recovery.releaseExecution(live.execution!)).rejects.toBeDefined()
+      expect(a.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED'])
+      const statements = a.fence.log.length
+      await expect(a.recovery.begin(ctx(), 'rlc-other', 'rlc-other-2')).rejects.toBeDefined()
+      expect(a.fence.log.length).toBe(statements)
+      expect(await a.recovery.releaseExecution(live.execution!)).toBe(false)
+      expect(await holders('rlc')).toEqual([a.pid])
+      await kill(a)
+      expect(await holders('rlc')).toEqual([])
+      expect((await scan(c.recovery)).map((row) => row.operationKey)).toContain(live.operationKey)
+      expect(await stateOf('rlc')).toBe('TASK_STATE_FAILED')
+    })
+
+    it('(d) begin\'s cleanup after a failed COMMIT confirms its unlock: one failed unlock is retried; an unconfirmable cleanup retires the session', async () => {
+      const a = await host('A')
+      await seedIdle(a, 'rld', 'TASK_STATE_WORKING')
+      await primary.query(`insert into fence_commit_faults (task_id, mode) values ('rld', 'raise')`)
+      a.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
+      await expect(a.recovery.begin(ctx(), 'rld', 'rld-2')).rejects.toBeDefined()
+      expect(await holders('rld')).toEqual([])
+      expect(a.fence.errors).toEqual(['A2A_FENCE_BEGIN_FAILED'])
+      await primary.query(`delete from fence_commit_faults`)
+      const next = await a.recovery.begin(ctx(), 'rld', 'rld-3')
+      expect(await a.recovery.releaseExecution(next.execution!)).toBe(true)
+      // Persistent failure: both unlock attempts fail and the check fails too.
+      const b = await host('B')
+      await seedIdle(b, 'rld2', 'TASK_STATE_WORKING')
+      await primary.query(`insert into fence_commit_faults (task_id, mode) values ('rld2', 'raise')`)
+      b.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
+      b.fence.failStatement(/pg_advisory_unlock\(/u, 'unsent')
+      b.fence.failStatement(/pg_backend_pid\(\)/u, 'unsent')
+      await expect(b.recovery.begin(ctx(), 'rld2', 'rld2-2')).rejects.toBeDefined()
+      expect(b.fence.errors).toEqual(['A2A_FENCE_SESSION_RETIRED', 'A2A_FENCE_BEGIN_FAILED'])
+      await expect(b.recovery.begin(ctx(), 'rld2', 'rld2-3')).rejects.toBeDefined()
+      await kill(b)
+      expect(await holders('rld2')).toEqual([])
+    })
+
+    it('(e) concurrent releases of one handle are coalesced into one unlock', async () => {
+      const a = await host('A')
+      const live = await seedLive(a, 'rle', 'TASK_STATE_WORKING')
+      a.fence.log.length = 0
+      const [first, second] = await Promise.all([a.recovery.releaseExecution(live.execution!), a.recovery.releaseExecution(live.execution!)])
+      expect([first, second]).toEqual([true, true])
+      expect(a.fence.log.filter((text) => /pg_advisory_unlock\(/u.test(text))).toHaveLength(1)
+      expect(await holders('rle')).toEqual([])
     })
   })
 
