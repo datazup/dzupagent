@@ -684,6 +684,486 @@
       "reason": "Operator ninel approved by dialog on 2026-11-26 the admission DZUPAGENT-BARREL-BUDGETS-20261125-R1 (file sha256 b1a066dc2e798b4dd9679c6f517c6c7304ed28c39a23bbef6a2f75ba91942871) and its amendment DZUPAGENT-BARREL-BUDGETS-20261125-R1-AMEND1 (file sha256 a0a366886f1aff2b88e1b840bf6c6eb3a68265c3e3140a4661186e8910d60c6a), both recorded on Workspace Docs main; this record extends the expired review date, to the measured value, with no new debt beyond it.",
       "approvedBy": "Ninel Hodzic",
       "date": "2026-11-26"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/events/event-types-orchestration.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/index.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/llm/model-registry.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/mcp/mcp-client.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/pipeline/pipeline-checkpoint-store.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/pipeline/pipeline-serialization.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/core/fileLineDebtPins/src/subagent/subagent-spawner.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/agent/dzip-agent.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/orchestration/delegating-supervisor.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/orchestration/fleet/fleet-supervisor.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/loop-executor/for-each-loop.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/loop-executor/predicate-loop-economics.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/recursive-scope/control-ownership.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/loop-executor/predicate-loop.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/recursive-scope/for-each-item-dispatcher.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/tools/human-contact-tool.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/self-correction/recovery-feedback.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/tools/run-store-pending-contact-store.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/pipeline-runtime.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/agent/run-engine-generate-tool-loop.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/pipeline-templates.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/agent/no-tool-generate-delegation.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/executor-internals/standard-node-dispatch.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/loop-executor/for-each-item-budget-release.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent/fileLineDebtPins/src/pipeline/loop-executor/for-each-item-economics-v2.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/memory/rootDebtPin/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/memory/fileLineDebtPins/src/index.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/memory/fileLineDebtPins/src/observational-memory.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/rootDebtPin/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/integration/run-agent-execution.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/index.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/model-discovery.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/registry/deterministic-candidate-selector.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/registry/route-policy-admission.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/approval/adapter-approval.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/codex/codex-app-server-adapter.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/codex/codex-app-server-client.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/codex/codex-cli-adapter.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/codex/codex-streamed-thread-loop.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/integration/coordination-assignment-decoder.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/integration/coordination-attempt-continuity.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/agent-adapters/fileLineDebtPins/src/integration/coordination-attempt-execution.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/rootDebtPin/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/fileLineDebtPins/src/loop-economics-evidence-v2/inventory.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/runtime-contracts/fileLineDebtPins/src/pipeline-artifact/definition.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/dialogue-core/fileLineDebtPins/src/dialogue-scheduler.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/adapter-types/rootDebtPin/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/adapter-types/fileLineDebtPins/src/provider-session-explorer.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/adapter-types/fileLineDebtPins/src/contracts/coordination-assignment.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/express/rootDebtPin/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/flow-compiler/fileLineDebtPins/src/execution-mapper.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/flow-compiler/fileLineDebtPins/src/types.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/flow-dsl/fileLineDebtPins/src/dsl-source-map-projection.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/flow-dsl/fileLineDebtPins/src/v2-authoring/migration.ts/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/server/fileLineDebtPins/src/runtime/human-contact-operations.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/server/fileLineDebtPins/src/runtime/pending-contacts.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/server/fileLineDebtPins/src/runtime/run-stages-persistence/learning.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/evals/rootDebtPin/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/hitl-kit/rootDebtPin/reviewBy",
+      "from": "2026-12-16",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "@dzupagent/testing/fileLineDebtPins/src/sdlc-mvp-evidence.ts/reviewBy",
+      "from": "2026-11-30",
+      "to": "2026-12-31",
+      "reason": "extends the review date to the measured value, no new debt, no number raised; operator approval recorded at Docs repos/scripts/docs/planning/ci-main-green-wave-20261129-r5/OPERATOR-APPROVAL-WAVE-1-ENVELOPE.json sha256 01e0a445bc3ab481f3fb6b93ba660ab604fa33516744a41fa302783a84a8b83a; admission a9425f4ccb13e237f76ad935dd6c38a8370f919b PIN-RENEWALS.json sha256 13a71f15ab3eb4e7446bc6afb0871263182444bb091f1590cef14fefc25c4e88",
+      "approvedBy": "Ninel Hodzic",
+      "date": "2026-11-29"
     }
   ],
   "packages": {
@@ -711,7 +1191,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "3f1ccfd9869fcca9b4efe1315ffb14dff7ede4d6f41e554ad9c92cfd5b8a6a4f",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 579 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/index.ts": {
@@ -719,7 +1199,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "cf4020140c8a05eafdeba57502bd8416ddaf601a506acb394e2d60bf41fa2412",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 1336 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/llm/model-registry.ts": {
@@ -727,7 +1207,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "ffc6c629d8da5ff0b02eb1ff8e1331dae435ea7a427f357e780af310af89b054",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 870 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/mcp/mcp-client.ts": {
@@ -735,7 +1215,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "250ab60e0233a3d2efb1c68b2cdd7934fea3d773a72a4ca01397e4e26fb16da4",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 662 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/pipeline/pipeline-checkpoint-store.ts": {
@@ -743,7 +1223,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "1c097b6827fc0d211e2c4e0183732dbcb69aa966bbd0bda07bc344f967aa8798",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 728 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/pipeline/pipeline-serialization.ts": {
@@ -751,7 +1231,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "3bedc008d483eaf2c6cd904577e3f74a59f2b262fe592d33de231e9951316f3f",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 956 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/subagent/subagent-spawner.ts": {
@@ -759,7 +1239,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "92cb28320ef6218c0478e85629453ac649b93aab80a8d8d9dfb5f8fedf75d7bf",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): core had no per-file ceiling, so this file sat above 500 lines with no pin. Frozen at exactly 536 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }
@@ -779,7 +1259,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "e5237bcfc313af8d81d47aa071c6dab5ba058e57ddb1586145e0c276e65a2b63",
           "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03 re-pin 2026-08-18: 508->512 via 291b7a68c (native stream model gates). Frozen at measured LOC; shrinkTarget unchanged at 500. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 532 LOC (was 512; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/index.ts": {
@@ -795,7 +1275,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "cd87cd09a5bafc111a71d3a4c77cf5f6b646c713baa2adcaf53418d1b3f2df1e",
           "sourceCommit": "cff26e541c54ff68080b6daddb2888b33143a824",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Re-pin DOWN 979->899 (2026-08-30): sub-orchestrator spawning moved to delegation/spawn-sub-orchestrator.ts, which derives the child hierarchy from a narrow spawner context instead of the whole supervisor. Still above the 500 ceiling; shrinkTarget unchanged. DelegatingSupervisorConfig canNOT move to delegating-supervisor-types.ts - it references SubOrchestratorFactory, which names the concrete class, and that is the cycle the types module's layering rule exists to prevent."
         },
         "src/orchestration/fleet/fleet-supervisor.ts": {
@@ -803,7 +1283,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "631eecb509f0b42f031abc9eb2c23d4b571f5b02be2d1347d9cd15cbbe11c1e5",
           "sourceCommit": "be0c0354397333557820d613c13498766175ad42",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Re-pin DOWN 660->586 (2026-08-30): the supervisor-side contract reconciliation pass, the budget tracker, the task-state/decision envelope writers and the reassignment algorithm were extracted to fleet-reconciliation-runner.ts, fleet-budget-tracker.ts, fleet-run-records.ts and fleet-task-control.ts respectively (1068 -> 586 LOC). Still above the 500 ceiling; shrinkTarget unchanged. The remaining candidates are the run() loop and the dispatch/failure pair."
         },
         "src/orchestration/topology/topology-executor.ts": {
@@ -819,7 +1299,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "043d7df9ffb0c79ac1388058037b7dd6e34315d89f875b3c839c96452cbf6970",
           "sourceCommit": "7ced4838437d8a51c850ae348def73141ba1a382",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Re-pin DOWN 2039->1681 (2026-08-30): the strict per-item budget lifecycle (reserve/settle/release plus the G2b outcome-unknown resolution paths) moved to for-each-item-budget.ts, and the shared reservation identity to for-each-reservation.ts. The lifecycle closed over only four loop values, so it extracted as a self-contained collaborator. Still above the 500 ceiling; shrinkTarget unchanged. The remaining bulk is the runIteration closure and ordered-prefix flushing. ARCH27-T-14 re-pin 2026-08-30: artifact-contract imports repointed to @dzupagent/runtime-contracts/pipeline-artifact (1681->1678 LOC, toward shrinkTarget). Re-pin DOWN 1678->1089 (2026-10-15 MC-01 / DZUPAGENT-CODE-H-11): grown to 2061 by the economics-v2 custody paths, now decomposed behaviour-preservingly; executeForEachLoop 1850->971 LOC. The retained-economics/restore and body-complete settle resume boundaries moved to for-each-item-resume.ts, reservation refusal to for-each-item-admission.ts, the release/settle exits to for-each-item-exits.ts, the aggregate receipt to for-each-aggregate-receipt.ts, V2 custody helpers and the shared run context to for-each-run-context.ts, and the ordered-prefix flush to for-each-flush.ts."
         },
         "src/self-correction/learning-dashboard.ts": {
@@ -843,7 +1323,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "3eb5ead6bb2098431e651280857a72159dd0a8f3000cad494ad61c3277a1e062",
           "sourceCommit": "d99278bf62d5f296666b377690c91f246f90ff5c",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 1174 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15. ARCH27-T-14 re-pin 2026-08-30: artifact-contract imports repointed to @dzupagent/runtime-contracts/pipeline-artifact (1174->1170 LOC, toward shrinkTarget)."
         },
         "src/pipeline/recursive-scope/control-ownership.ts": {
@@ -851,7 +1331,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "9594d003387ab2a434e926521de5d6a3b90fffa19be7c8eaa27f2180c9d45209",
           "sourceCommit": "d75ac5497c1cd94383fc618ce47af7ee63f8db95",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 1126 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15. Re-pin DOWN 1126->1119 (2026-10-15 QF-63 / DZUPAGENT-CODE-L-19): the local exactKeys copy moved to the shared utils/exact-keys.ts."
         },
         "src/pipeline/loop-executor/predicate-loop.ts": {
@@ -859,7 +1339,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "afa62f4342f836ea62efe49ea43f816fe85f7daa9dca479341b01119dcec8006",
           "sourceCommit": "d99278bf62d5f296666b377690c91f246f90ff5c",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 809 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15. ARCH27-T-14 re-pin 2026-08-30: artifact-contract imports repointed to @dzupagent/runtime-contracts/pipeline-artifact (809->809 LOC, toward shrinkTarget)."
         },
         "src/pipeline/recursive-scope/for-each-item-dispatcher.ts": {
@@ -867,7 +1347,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "7f6b684f7f083f1d9db8907f763bbcf382b64d502fd52dea0282d6a2367c7a23",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 717 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/tools/human-contact-tool.ts": {
@@ -875,7 +1355,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "3c9b948a0680ce83c715c1eb2f928dbc073f9bd8bf620de2b57567f91e59c28f",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 652 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/self-correction/recovery-feedback.ts": {
@@ -883,7 +1363,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "0e78a147dfce7323cc7b3e5e173a5386355dc419ab73894b954aa64163f37d94",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 563 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/tools/run-store-pending-contact-store.ts": {
@@ -891,7 +1371,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "a496c4c600ed4d07319dff7eb7267e93717da09e43391d6022ae5f3a6c9f6c53",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 544 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/pipeline/pipeline-runtime.ts": {
@@ -899,7 +1379,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "181367da8ca532d57db740276c974f46d3db92d3b3ec7c5960507b1a9fa522fe",
           "sourceCommit": "d99278bf62d5f296666b377690c91f246f90ff5c",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 533 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15. ARCH27-T-14 re-pin 2026-08-30: artifact-contract imports repointed to @dzupagent/runtime-contracts/pipeline-artifact (533->528 LOC, toward shrinkTarget)."
         },
         "src/agent/run-engine-generate-tool-loop.ts": {
@@ -907,7 +1387,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "e53ca1dfbc195acc2968d44463fecfe0178bbd94192b60ffffe4fcea2ea0b597",
           "sourceCommit": "c952e4a59bdf32a67adb3158a39eaaa758a6e5a2",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 532 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 560 LOC (was 532; reviewBy 2026-11-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4). 2026-10-18 B-01 (DZA-WAVE1-20261018-R5 s.3.1 item 7) shrink re-pin 560 -> 541 at the measured count: raceAgainstSignal moved to run-control-safe-points.ts and controlPort forwarded; reviewBy unchanged. 2026-10-21 B-02 (DZA-B02-RUN-EVENT-ENVELOPE-20261021-R1 amendment A1) sha-only re-pin: emitLlmInvoked routed through emitRunEvent at an unchanged 541 lines (one import added, one comment line folded); maxLines and reviewBy unchanged, no acceptedGrowth."
         },
         "src/pipeline/pipeline-templates.ts": {
@@ -915,7 +1395,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "f69a16b02719e25e5131ca684ba36e10fd013d125926c5271008404a164038ae",
           "sourceCommit": "d99278bf62d5f296666b377690c91f246f90ff5c",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 521 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15. ARCH27-T-14 re-pin 2026-08-30: artifact-contract imports repointed to @dzupagent/runtime-contracts/pipeline-artifact (521->521 LOC, toward shrinkTarget)."
         },
         "src/agent/no-tool-generate-delegation.ts": {
@@ -923,7 +1403,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "260ed87b2cf934ea8daad63a6f98356e28b158318c5d88ac69f522b1c7d3a5c3",
           "sourceCommit": "d75ac5497c1cd94383fc618ce47af7ee63f8db95",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 557 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30. Re-pin DOWN 557->526 (2026-10-15 QF-44 / DZUPAGENT-ERR-M-92): the single bridge dispatch moved to no-tool-dispatch-once.ts while gaining the bridge error cause and cancelled-during-dispatch classification. Re-pin DOWN 526->523 (2026-10-15 QF-63 / DZUPAGENT-CODE-L-19): the local exactKeys copy moved to the shared utils/exact-keys.ts."
         },
         "src/pipeline/executor-internals/standard-node-dispatch.ts": {
@@ -931,7 +1411,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "8886005fca13d2f0ce5503af0eac139a02395fc00c59ba4d70ddd1752f05e798",
           "sourceCommit": "99e22a9390f606e8d74f406d27c0b476af5fed8d",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-28 CODEX-ALL-REPOS-20261028-R1 A1 durable-execution proposal: re-pin DOWN 541 -> 533 for required-ledger admission and bounded renewal. 2026-10-17 AUDIT-FOLLOWUPS-20261017-R1: re-pinned DOWN 543 -> 541 (CrossRunReplayError fails closed under every ledger policy). 2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 543 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30. Re-bound 2026-10-15 QF-46 / DZUPAGENT-ERR-M-94 at the same 543 lines: error edges now route on errorMetadata.code via nodeResultErrorCode in pipeline-shared/error-classification.ts."
         },
         "src/pipeline/loop-executor/for-each-item-budget-release.ts": {
@@ -939,7 +1419,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "ffd83275952b2038822a7422f05a05faaae167269278871bfa91d5ff62046593",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 562 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/pipeline/loop-executor/for-each-item-economics-v2.ts": {
@@ -947,7 +1427,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "d996922fd3c847f6976bc57a67f5848bc102e5d3508c6d509623e01056d5197b",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 650 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }
@@ -958,7 +1438,7 @@
         "maxRootIndexLines": 693,
         "sourceSha256": "f51db263285103f096218490c904e39adae0ca5b04edc6c68e924e3ad1193be3",
         "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-        "reviewBy": "2026-12-16",
+        "reviewBy": "2026-12-31",
         "rationale": "Freeze the already-shipped memory compatibility barrel while its subpath migration is reviewed. +2 lines re-pinned to export MemoryDegradationReason, which already types the public MemoryOperationDegradation.reason and ExtractionFailure.reason but was unnameable by consumers. The reviewBy deadline is deliberately NOT extended: the subpath decision is still due on the original date. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (maxRootIndexLines 667 -> 668; reviewBy 2026-09-09 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500,
@@ -968,7 +1448,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "f51db263285103f096218490c904e39adae0ca5b04edc6c68e924e3ad1193be3",
           "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 667 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. The +2 over the original 665 re-pins the forgotten MemoryDegradationReason export (see rootDebtPin). 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 668 LOC (was 667; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/observational-memory.ts": {
@@ -976,7 +1456,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "2c9bd227c80c49ca6e38974ce4f6289ff8396f8761f62f65185da7ba3194594f",
           "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 990 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1073 LOC (was 990; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4). 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1075 LOC (was 1073; reviewBy 2026-12-16 -> 2026-12-16) after the audit-impl branch merged onto main d8ee010d (AUDIT-REMOTE-CONTINUE-20261016-R1), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         }
       }
@@ -1015,7 +1495,7 @@
         "maxRootIndexLines": 1047,
         "sourceSha256": "eb3668f99c955abcbfbb91cafd70a455fba75239751407ff838bb486523bb21e",
         "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-        "reviewBy": "2026-12-16",
+        "reviewBy": "2026-12-31",
         "rationale": "2026-08-30 workspace closure: freeze the already-integrated 22-subpath Agent Adapters compatibility barrel at exactly 984 lines, 128 sources, 642 explicit exports, and one star export. The lower 870-line architecture target remains enforced; future APIs stay subpath-first. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (maxRootIndexLines 984 -> 1003; reviewBy 2026-09-30 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500,
@@ -1025,7 +1505,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "22d222f9598ba6a5e528abb2548bb786c8fe2246ea48592a6b159149801d3012",
           "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: module was over the ceiling with no pin, so the gate was red. Frozen at its current 615 bytes-bound LOC pending extraction down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 759 LOC (was 615; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/index.ts": {
@@ -1033,7 +1513,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "eb3668f99c955abcbfbb91cafd70a455fba75239751407ff838bb486523bb21e",
           "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-08-30 workspace closure: bind the current pure re-export barrel at exactly 984 lines with zero slack. The 500-line shrink target remains unchanged, and any later byte or line growth fails closed. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1003 LOC (was 984; reviewBy 2026-09-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/model-discovery.ts": {
@@ -1041,7 +1521,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "0f16839400d213fa189a8ae86ade92fb4d8f5e36b4e56f8512cbf3d0deb29e37",
           "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "Re-pin DOWN 1349->727 (2026-08-30): split into four leaf collaborators - model-discovery-types.ts (declaration-only contracts, re-exported wholesale so the public surface is unchanged), model-discovery-values.ts (shape checks and coercions over untrusted provider output), model-catalog-builders.ts (assembly of observations into a validated catalog snapshot), and model-provider-apis.ts (the provider list-models endpoints). This module now owns only how each provider is interrogated. Still above the 500 ceiling; shrinkTarget unchanged. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 728 LOC (was 727; reviewBy 2026-11-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/registry/deterministic-candidate-selector.ts": {
@@ -1049,7 +1529,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "564f6cffee24f3cac1b330e1b38a0b091b76a0ecbf84b936f428aeda653d341c",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 876 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/registry/route-policy-admission.ts": {
@@ -1057,7 +1537,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "b53b3cb7e601e9317be08f106d1f37075ab2f30e7f47cadebe5059d23faba8b6",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 659 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/approval/adapter-approval.ts": {
@@ -1065,7 +1545,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "9c927672fea5745a971ce0bd209210ae4c08fb70b02bb83d833482c2d69a9686",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 553 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/codex/codex-app-server-adapter.ts": {
@@ -1073,7 +1553,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "3a77c195eb569c1f640883a94aa1b8bb3ad844f034ce8ecf672e2ddc4f5d555e",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 528 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/codex/codex-app-server-client.ts": {
@@ -1081,7 +1561,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "0592801b5779402c1197320a047a9dd9ac07a33d8e0dcb362afc0b3abc6e06c8",
           "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 503 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/codex/codex-cli-adapter.ts": {
@@ -1089,7 +1569,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "ad6744aa8539559da5dd3588938e1e4eb504761f4c325b6ea545d83c60d161ea",
           "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 518 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/codex/codex-streamed-thread-loop.ts": {
@@ -1097,7 +1577,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "d9fc32434f0627293365f1d7ce0f9567fbfc9b7f4628261fde14d2080dcb3a0b",
           "sourceCommit": "bf94ee3c31308284a740ed76eb93c87d61517aef",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 513 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 528 LOC (was 513; reviewBy 2026-11-30 -> 2026-12-16) after the audit-impl branch merged onto main d8ee010d (AUDIT-REMOTE-CONTINUE-20261016-R1), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/integration/coordination-assignment-decoder.ts": {
@@ -1105,7 +1585,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "6d00adf47995fd9af365c01d7f4098c942755194b2ef5083d38fc0994ce93983",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 919 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/integration/coordination-attempt-continuity.ts": {
@@ -1113,7 +1593,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "102b5b1246b5c4c3bed5a59b53453428689c54b56748a22220eebc3b16ebdbc2",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 578 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/integration/coordination-attempt-execution.ts": {
@@ -1121,7 +1601,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "47b11d92a7fab3f05ade02f5fc087fc2cf437d6e847b7f37e288917e08e4c5f2",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 1007 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }
@@ -1143,7 +1623,7 @@
         "maxRootIndexLines": 201,
         "sourceSha256": "ed73163c61b32024af0e59f7fb1de6c82a76ecc5aa4c77ab8112024cced7ad89",
         "sourceCommit": "1c23d9e918fc91d48c14a1a177d5ab8a8f512976",
-        "reviewBy": "2026-12-16",
+        "reviewBy": "2026-12-31",
         "rationale": "2026-08-30 workspace closure: freeze the already-integrated neutral runtime-contract compatibility root at exactly 172 lines, 14 sources, 137 explicit exports, and seven star exports. The lower 115-line target remains enforced. Renewal pending approver signature (RF-03 / DZUPAGENT-ARCH-H-09): bytes and line count unchanged since the pin; reviewBy not extended. Re-bound 2026-10-15 (RF-06 / DZUPAGENT-ARCH-H-11): the seven export-star lines became seven explicit re-export lines with the identical export-name set; line count unchanged at 172, star exports capped at 0 and explicit exports at 213. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (bytes only; reviewBy 2026-09-30 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4).",
         "shrinkTargets": {
           "maxRootIndexLines": 115
@@ -1172,7 +1652,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "1f29c450271b8f2ecfe1372580e73ccb5eafe7b18886878c9e96a2359b7e5466",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 625 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         },
         "src/pipeline-artifact/definition.ts": {
@@ -1180,7 +1660,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "82ec23fe1ddb44c011b914032a276c8fcd64922cef86f989d008b43d045827dd",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 533 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }
@@ -1237,7 +1717,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "b1fd92a64c0feeb6ede6207af44f67b0bfbd411a2832f506b2ec1e60f5daceab",
           "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 841 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 847 LOC (was 841; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         }
       }
@@ -1268,7 +1748,7 @@
         "maxRootIndexLines": 34,
         "sourceSha256": "3fead5dd8d3e8ae42d5a8038df3f9a5f9610628297967af6e08dbfa80e2e694b",
         "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-        "reviewBy": "2026-12-16",
+        "reviewBy": "2026-12-31",
         "rationale": "2026-08-30 workspace closure: freeze the already-integrated provider-session compatibility root at exactly 33 lines with zero slack. The lower 28-line target remains enforced and future contracts remain subpath-only. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (maxRootIndexLines 33 -> 34; reviewBy 2026-09-30 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500,
@@ -1278,7 +1758,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "fc9574e296b4967aa9e5caa68478d23e884e48a7ab7c396dfbc615424ccabef8",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 535 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/contracts/coordination-assignment.ts": {
@@ -1286,7 +1766,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "94921e6a46227785f9cec9a56fb9211817ff3d2738f7fc78ce1717cf24faff54",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 520 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }
@@ -1311,7 +1791,7 @@
         "maxRootIndexLines": 41,
         "sourceSha256": "04fd88a7d4d1ca0e8cca03025d567bd24dc468e726a5e8c7e821efd10af99c43",
         "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-        "reviewBy": "2026-12-16",
+        "reviewBy": "2026-12-31",
         "rationale": "Freeze the consolidated current stateless MCP compatibility export with zero slack while future contracts remain subpath-only. Renewal pending approver signature (RF-03 / DZUPAGENT-ARCH-H-09): bytes and line count unchanged since the pin; reviewBy not extended. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (bytes only; reviewBy 2026-09-11 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500
@@ -1335,7 +1815,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "d2169e6bdd07eeb51affa57522398934b70c7512d87ac8fb78ac7723559eff32",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 660 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/types.ts": {
@@ -1343,7 +1823,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "d65ea0c75096199931d90f5297db34fc48d5124fd8c2deb8c01f6f5ae75cef4d",
           "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): landed above the 500-line ceiling with no pin while the gate was already red. Frozen at exactly 505 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }
@@ -1367,7 +1847,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "3d753a86706201e36a564655e83e357c2dbe2c624793d7f3fb9dc74e05b6d2c2",
           "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at 645 bytes-bound LOC (ARCH27-T-13 canonical child-field derivation shrank it from 653); any edit fails closed until it is extracted down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 654 LOC (was 645; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/primitives/built-ins-v2.ts": {
@@ -1391,7 +1871,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "bf96bd1ec629946d99a110468d256db92ca4defbc4c542b9f85b2a5ab8fa87cd",
           "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-          "reviewBy": "2026-12-16",
+          "reviewBy": "2026-12-31",
           "rationale": "RF-03: migrated from the uncapped fileLineAllowlist. Frozen at its current 521 bytes-bound LOC; any edit fails closed until it is extracted down to the 500-LOC target. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 524 LOC (was 521; reviewBy 2026-11-16 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         }
       }
@@ -1415,7 +1895,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "0dd1c0b0450c8acb2f6dc10d865aeb075493ab9b792553553b76c1eb5a047d43",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 640 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/runtime/pending-contacts.ts": {
@@ -1423,7 +1903,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "b9a409c0b21293fea07550e389b4342e05b9ffd20a6619378edc05dddd4f7c71",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 584 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         },
         "src/runtime/run-stages-persistence/learning.ts": {
@@ -1431,7 +1911,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "da9fdba0e0c5b9c726b513e970289879a6b8eb527da872b00248bbc770b6dc79",
           "sourceCommit": "4d52de34d06da166432fd6d4cb4662bf7b4dae6b",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "Floor pin 2026-08-30: this file was over the 500-LOC ceiling with no debt pin at all, so nothing recorded or halted its growth. Frozen at the measured 536 LOC to stop further growth; shrinkTarget stays 500. This accepts no regression \u2014 it establishes the ceiling that was missing. Decompose toward the target under ARCH27-T-15."
         }
       }
@@ -1442,7 +1922,7 @@
         "maxRootIndexLines": 252,
         "sourceSha256": "413dd89b40299beda1b41739144b3a357e784137b1a6738c3dc6403f926ea2c0",
         "sourceCommit": "b267452d72797d63a4424bc4f711f768ffd090d6",
-        "reviewBy": "2026-11-30",
+        "reviewBy": "2026-12-31",
         "rationale": "2026-10-15 RF-03 (DZUPAGENT-ARCH-H-09): the evals root barrel reached 252 lines against its 250-line budget with no pin. Frozen at exactly 252 lines; new public API lands on a subpath and the 250-line target stays enforced.",
         "shrinkTargets": {
           "maxRootIndexLines": 250
@@ -1468,7 +1948,7 @@
         "maxRootIndexLines": 9,
         "sourceSha256": "2a79bf6e091bf00ef29ac26b4c856ee1f722ca880c7660382dd5bbecffdec62e",
         "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
-        "reviewBy": "2026-12-16",
+        "reviewBy": "2026-12-31",
         "rationale": "Freeze the consolidated pipeline interaction adapter root export with zero slack pending compatibility review. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured root (maxRootIndexLines 6 -> 9; reviewBy 2026-09-14 -> 2026-12-16), signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
       },
       "maxFileLines": 500
@@ -1503,7 +1983,7 @@
           "shrinkTarget": 500,
           "sourceSha256": "88fa4c172e95f6113b5eb6287b36f39b4ef6d49269e174bdae23de7eef7fd8ab",
           "sourceCommit": "1bc0e576a55875680be23c2dc1d9f3144cf75a10",
-          "reviewBy": "2026-11-30",
+          "reviewBy": "2026-12-31",
           "rationale": "2026-10-15 QF-34 (DZUPAGENT-ARCH-M-11): this package had no barrel-budget entry, so this file sat above 500 lines with no pin. Frozen at exactly 942 lines with zero slack so any further growth fails closed; extract to 500 before 2026-11-30."
         }
       }

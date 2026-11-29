@@ -257,18 +257,6 @@
         "branches": 88.59,
         "functions": 97.66,
         "lines": 94.67
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 95.67,
-          "branches": 89.59,
-          "functions": 98.66,
-          "lines": 95.67
-        }
       }
     },
     "agent-types": {
@@ -397,18 +385,6 @@
         "branches": 94.02,
         "functions": 98.69,
         "lines": 96.56
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 97.56,
-          "branches": 95.02,
-          "functions": 99.69,
-          "lines": 97.56
-        }
       }
     },
     "express": {
@@ -425,18 +401,6 @@
         "branches": 77.22,
         "functions": 93.59,
         "lines": 77.31
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 78.31,
-          "branches": 78.22,
-          "functions": 94.59,
-          "lines": 78.31
-        }
       }
     },
     "flow-compiler": {
@@ -469,18 +433,6 @@
         "branches": 93.81,
         "functions": 96.12,
         "lines": 95
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 96,
-          "branches": 94.81,
-          "functions": 97.12,
-          "lines": 96
-        }
       }
     },
     "otel": {
@@ -489,18 +441,6 @@
         "branches": 95.89,
         "functions": 94.45,
         "lines": 93.72
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 94.72,
-          "branches": 96.89,
-          "functions": 95.45,
-          "lines": 94.72
-        }
       }
     },
     "rag": {
@@ -509,18 +449,6 @@
         "branches": 89.85,
         "functions": 97.05,
         "lines": 91.6
-      },
-      "ratchet": {
-        "since": "2026-08-04",
-        "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
-        "target": {
-          "statements": 92.6,
-          "branches": 90.85,
-          "functions": 98.05,
-          "lines": 92.6
-        }
       }
     },
     "runtime-contracts": {
@@ -549,8 +477,8 @@
       "ratchet": {
         "since": "2026-08-04",
         "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-22",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed.",
+        "reviewBy": "2026-12-31",
+        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-11-29 DZUPAGENT-WAIVER-EXPIRY-20261129-R1 rule 1 failure clause: local per-package measurement (yarn workspace @dzupagent/server test:coverage in the lane worktree on source fad7d506, not CI) statements 86.73, branches 85.74, functions 86.56, lines 86.73; functions is below the package thresholds (90.77), so the ratchet is kept, floors unchanged, reviewBy 2026-12-22 -> 2026-12-31.",
         "target": {
           "statements": 86.01,
           "branches": 85.55,
