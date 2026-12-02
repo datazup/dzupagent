@@ -32,7 +32,7 @@ permissions:
 
 concurrency:
   group: checkpoint-compatibility-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checkpoint-matrix:
