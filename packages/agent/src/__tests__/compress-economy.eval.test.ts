@@ -390,27 +390,11 @@ function toolCallsOf(m: BaseMessage): ReturnType<typeof toolCall>[] {
   return ((m as AIMessage).tool_calls ?? []) as ReturnType<typeof toolCall>[]
 }
 
-/**
- * Measurement counts of identical texts are memoised: every step recounts the
- * whole transcript, and real tiktoken counts are the bulk of this file's CPU
- * time. `COUNTER.count` is deterministic for a text and model id, so a cached
- * value equals a fresh count. The counter handed to the plugin is unchanged.
- */
-const measuredCounts = new Map<string, number>()
-
-function countMeasured(value: string): number {
-  const cached = measuredCounts.get(value)
-  if (cached !== undefined) return cached
-  const counted = COUNTER.count(value, COUNT_MODEL_ID)
-  measuredCounts.set(value, counted)
-  return counted
-}
-
 /** Tokens the provider would receive for a message: its content plus any tool calls. */
 function messageTokens(m: BaseMessage): number {
   const calls = toolCallsOf(m)
   const extra = calls.length > 0 ? JSON.stringify(calls) : ''
-  return countMeasured(contentText(m) + extra)
+  return COUNTER.count(contentText(m) + extra, COUNT_MODEL_ID)
 }
 
 function totalTokens(messages: BaseMessage[]): number {
@@ -427,8 +411,21 @@ function fingerprint(m: BaseMessage): string {
   })
 }
 
-function cacheMarkers(messages: BaseMessage[]): number {
-  return injectPromptCacheMarkersForModel(messages, CLAUDE_MODEL).filter(
+/**
+ * The production Claude cache-marker injector, applied once per measurement
+ * point (a step's input, and its output). Its size gate counts every message
+ * with the real tokenizer, which is the bulk of this file's CPU time, so
+ * `cacheMarkers` and `prefixMeasure` share this one result instead of each
+ * calling the injector on the same array. The injector clones and never
+ * mutates its input, so the shared result equals two separate calls.
+ */
+function injectCacheMarkers(messages: BaseMessage[]): BaseMessage[] {
+  return injectPromptCacheMarkersForModel(messages, CLAUDE_MODEL)
+}
+
+/** Cache markers in the injector's result for one measurement point. */
+function cacheMarkers(gated: BaseMessage[]): number {
+  return gated.filter(
     m => (m.additional_kwargs as { cache_control?: unknown }).cache_control !== undefined,
   ).length
 }
@@ -461,11 +458,11 @@ function systemBreakpoint(messages: BaseMessage[]) {
   return system.findIndex(b => b.cache_control !== undefined)
 }
 
-function prefixMeasure(messages: BaseMessage[]): PrefixMeasure {
+function prefixMeasure(messages: BaseMessage[], gated: BaseMessage[]): PrefixMeasure {
   // Structural placement: production `applyCacheBreakpoints`, independent of the size gate.
   const cached = applyCacheBreakpoints(messages)
-  // Gated payload: what the production injector emits (unchanged array when its gate stays closed).
-  const gated = injectPromptCacheMarkersForModel(messages, CLAUDE_MODEL)
+  // Gated payload: `gated` is what the production injector emitted for
+  // `messages` (`injectCacheMarkers`; the unchanged array when its gate stays closed).
   const gateOpen = gated !== messages
   const gatedBreakpointIndex = gateOpen ? systemBreakpoint(gated) : null
   const payload = convertPromptToAnthropic(new ChatPromptValue(cached)) as { system?: unknown }
@@ -578,13 +575,15 @@ async function runScenario(fixture: Fixture): Promise<Run> {
     const summaryCallsBefore = prompts.length
     const inputSnapshot = snapshot(input)
     const tokensBefore = totalTokens(input)
-    const cacheMarkersBefore = cacheMarkers(input)
-    const prefixBefore = prefixMeasure(input)
+    const gatedBefore = injectCacheMarkers(input)
+    const cacheMarkersBefore = cacheMarkers(gatedBefore)
+    const prefixBefore = prefixMeasure(input, gatedBefore)
     const inputIsPreviousOutput = previousOutput === null || batched || input === previousOutput
 
     const result = await plugin.maybeCompress(input, model)
 
     // After-state, captured immediately, before any later call runs.
+    const gatedAfter = injectCacheMarkers(result.messages)
     steps.push({
       label,
       input: inputSnapshot,
@@ -597,11 +596,11 @@ async function runScenario(fixture: Fixture): Promise<Run> {
       tokensBefore,
       tokensAfter: totalTokens(result.messages),
       cacheMarkersBefore,
-      cacheMarkersAfter: cacheMarkers(result.messages),
+      cacheMarkersAfter: cacheMarkers(gatedAfter),
       summaryCallsBefore,
       summaryCallsAfter: prompts.length,
       prefixBefore,
-      prefixAfter: prefixMeasure(result.messages),
+      prefixAfter: prefixMeasure(result.messages, gatedAfter),
     })
     previousOutput = result.messages
     transcript = result.messages
@@ -630,7 +629,7 @@ function reusablePrefix(run: Run) {
     common = i
   }
   const bytes = stable ? Buffer.byteLength(measures[0]!.bytes, 'utf8') : 0
-  const tokens = stable ? countMeasured(measures[0]!.text) : 0
+  const tokens = stable ? COUNTER.count(measures[0]!.text, COUNT_MODEL_ID) : 0
   return {
     prefixStable: stable,
     payloads: measures.length,
