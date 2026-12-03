@@ -390,11 +390,27 @@ function toolCallsOf(m: BaseMessage): ReturnType<typeof toolCall>[] {
   return ((m as AIMessage).tool_calls ?? []) as ReturnType<typeof toolCall>[]
 }
 
+/**
+ * Measurement counts of identical texts are memoised: every step recounts the
+ * whole transcript, and real tiktoken counts are the bulk of this file's CPU
+ * time. `COUNTER.count` is deterministic for a text and model id, so a cached
+ * value equals a fresh count. The counter handed to the plugin is unchanged.
+ */
+const measuredCounts = new Map<string, number>()
+
+function countMeasured(value: string): number {
+  const cached = measuredCounts.get(value)
+  if (cached !== undefined) return cached
+  const counted = COUNTER.count(value, COUNT_MODEL_ID)
+  measuredCounts.set(value, counted)
+  return counted
+}
+
 /** Tokens the provider would receive for a message: its content plus any tool calls. */
 function messageTokens(m: BaseMessage): number {
   const calls = toolCallsOf(m)
   const extra = calls.length > 0 ? JSON.stringify(calls) : ''
-  return COUNTER.count(contentText(m) + extra, COUNT_MODEL_ID)
+  return countMeasured(contentText(m) + extra)
 }
 
 function totalTokens(messages: BaseMessage[]): number {
@@ -547,6 +563,11 @@ async function runScenario(fixture: Fixture): Promise<Run> {
 
   const labels: Step['label'][] = ['round-1', 'round-2', 'round-3', 'idempotence']
   for (const [i, label] of labels.entries()) {
+    // The summary model resolves through microtasks only, so without a
+    // macrotask turn a whole scenario holds the worker's event loop and
+    // vitest's worker RPC (`onTaskUpdate`, 60 s) can time out under CPU
+    // starvation. Yield once per round; nothing measured spans this await.
+    await new Promise<void>(resolve => setImmediate(resolve))
     const round = i + 1
     const batched = round === 2 || round === 3
     if (batched) transcript = [...transcript, ...fixture.batch(round)]
@@ -609,7 +630,7 @@ function reusablePrefix(run: Run) {
     common = i
   }
   const bytes = stable ? Buffer.byteLength(measures[0]!.bytes, 'utf8') : 0
-  const tokens = stable ? COUNTER.count(measures[0]!.text, COUNT_MODEL_ID) : 0
+  const tokens = stable ? countMeasured(measures[0]!.text) : 0
   return {
     prefixStable: stable,
     payloads: measures.length,
