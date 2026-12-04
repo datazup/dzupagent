@@ -411,8 +411,21 @@ function fingerprint(m: BaseMessage): string {
   })
 }
 
-function cacheMarkers(messages: BaseMessage[]): number {
-  return injectPromptCacheMarkersForModel(messages, CLAUDE_MODEL).filter(
+/**
+ * The production Claude cache-marker injector, applied once per measurement
+ * point (a step's input, and its output). Its size gate counts every message
+ * with the real tokenizer, which is the bulk of this file's CPU time, so
+ * `cacheMarkers` and `prefixMeasure` share this one result instead of each
+ * calling the injector on the same array. The injector clones and never
+ * mutates its input, so the shared result equals two separate calls.
+ */
+function injectCacheMarkers(messages: BaseMessage[]): BaseMessage[] {
+  return injectPromptCacheMarkersForModel(messages, CLAUDE_MODEL)
+}
+
+/** Cache markers in the injector's result for one measurement point. */
+function cacheMarkers(gated: BaseMessage[]): number {
+  return gated.filter(
     m => (m.additional_kwargs as { cache_control?: unknown }).cache_control !== undefined,
   ).length
 }
@@ -445,11 +458,11 @@ function systemBreakpoint(messages: BaseMessage[]) {
   return system.findIndex(b => b.cache_control !== undefined)
 }
 
-function prefixMeasure(messages: BaseMessage[]): PrefixMeasure {
+function prefixMeasure(messages: BaseMessage[], gated: BaseMessage[]): PrefixMeasure {
   // Structural placement: production `applyCacheBreakpoints`, independent of the size gate.
   const cached = applyCacheBreakpoints(messages)
-  // Gated payload: what the production injector emits (unchanged array when its gate stays closed).
-  const gated = injectPromptCacheMarkersForModel(messages, CLAUDE_MODEL)
+  // Gated payload: `gated` is what the production injector emitted for
+  // `messages` (`injectCacheMarkers`; the unchanged array when its gate stays closed).
   const gateOpen = gated !== messages
   const gatedBreakpointIndex = gateOpen ? systemBreakpoint(gated) : null
   const payload = convertPromptToAnthropic(new ChatPromptValue(cached)) as { system?: unknown }
@@ -547,6 +560,11 @@ async function runScenario(fixture: Fixture): Promise<Run> {
 
   const labels: Step['label'][] = ['round-1', 'round-2', 'round-3', 'idempotence']
   for (const [i, label] of labels.entries()) {
+    // The summary model resolves through microtasks only, so without a
+    // macrotask turn a whole scenario holds the worker's event loop and
+    // vitest's worker RPC (`onTaskUpdate`, 60 s) can time out under CPU
+    // starvation. Yield once per round; nothing measured spans this await.
+    await new Promise<void>(resolve => setImmediate(resolve))
     const round = i + 1
     const batched = round === 2 || round === 3
     if (batched) transcript = [...transcript, ...fixture.batch(round)]
@@ -557,13 +575,15 @@ async function runScenario(fixture: Fixture): Promise<Run> {
     const summaryCallsBefore = prompts.length
     const inputSnapshot = snapshot(input)
     const tokensBefore = totalTokens(input)
-    const cacheMarkersBefore = cacheMarkers(input)
-    const prefixBefore = prefixMeasure(input)
+    const gatedBefore = injectCacheMarkers(input)
+    const cacheMarkersBefore = cacheMarkers(gatedBefore)
+    const prefixBefore = prefixMeasure(input, gatedBefore)
     const inputIsPreviousOutput = previousOutput === null || batched || input === previousOutput
 
     const result = await plugin.maybeCompress(input, model)
 
     // After-state, captured immediately, before any later call runs.
+    const gatedAfter = injectCacheMarkers(result.messages)
     steps.push({
       label,
       input: inputSnapshot,
@@ -576,11 +596,11 @@ async function runScenario(fixture: Fixture): Promise<Run> {
       tokensBefore,
       tokensAfter: totalTokens(result.messages),
       cacheMarkersBefore,
-      cacheMarkersAfter: cacheMarkers(result.messages),
+      cacheMarkersAfter: cacheMarkers(gatedAfter),
       summaryCallsBefore,
       summaryCallsAfter: prompts.length,
       prefixBefore,
-      prefixAfter: prefixMeasure(result.messages),
+      prefixAfter: prefixMeasure(result.messages, gatedAfter),
     })
     previousOutput = result.messages
     transcript = result.messages
