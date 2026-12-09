@@ -497,4 +497,4 @@ export const PROVIDER_CATALOG = {
     emitsToolCalls: true, executesToolLoop: true, supportsStreaming: true, supportsCostUsage: false,
     nativeToolControls: { mode: true, allowlist: false, blocklist: false },
   }, { mode: 'native', allowlist: 'none', blocklist: 'none' }, 'native', '22.0.0'),
-} satisfies Record<AdapterProviderId, ProviderCatalogEntry>
+} satisfies Record<Exclude<AdapterProviderId, 'acp'>, ProviderCatalogEntry>

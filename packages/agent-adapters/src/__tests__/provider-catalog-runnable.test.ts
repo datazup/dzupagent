@@ -81,6 +81,11 @@ describe('provider catalog runnability (UD-MVP-12)', () => {
     expect(() => selectProviderForExecution('not-a-provider')).toThrow(ProviderNotRunnableError)
   })
 
+  it('keeps the ACP transport out of the built-in catalog and general execution', () => {
+    expect(PROVIDER_CATALOG).not.toHaveProperty('acp')
+    expect(() => selectProviderForExecution('acp')).toThrow(ProviderNotRunnableError)
+  })
+
   it('selects qualified providers for execution', () => {
     expect(selectProviderForExecution('codex')).toBe(PROVIDER_CATALOG.codex)
     expect(selectProviderForExecution('claude')).toBe(PROVIDER_CATALOG.claude)

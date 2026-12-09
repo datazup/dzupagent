@@ -45,7 +45,9 @@ export function selectProviderForExecution(
 
 /** Returns capabilities for a given provider ID, or undefined if unknown. */
 export function getProviderCapabilities(id: string): ProviderCatalogEntry | undefined {
-  return PROVIDER_CATALOG[id as AdapterProviderId]
+  return Object.hasOwn(PROVIDER_CATALOG, id)
+    ? PROVIDER_CATALOG[id as keyof typeof PROVIDER_CATALOG]
+    : undefined
 }
 
 /** Returns the default idle monitor status implied by provider catalog metadata. */

@@ -39,6 +39,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@agentclientprotocol/sdk@npm:2.12.0":
+  version: 2.12.0
+  resolution: "@agentclientprotocol/sdk@npm:2.12.0"
+  peerDependencies:
+    "@modelcontextprotocol/server": ^2.4.0
+    zod: ^3.25.76 || ^4.0.0
+  peerDependenciesMeta:
+    "@modelcontextprotocol/server":
+      optional: true
+  checksum: 10c0/9a76fef789e5246243bf52b1f8479c18e31dcfb25d25511080a96ff7c3ea751258fbe229eae043ad20077aba3b7d29d6b17fb4a25fc6d4bde2687604d004ab82
+  languageName: node
+  linkType: hard
+
 "@ampproject/remapping@npm:^2.3.0":
   version: 2.3.0
   resolution: "@ampproject/remapping@npm:2.3.0"
@@ -1250,6 +1263,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@dzupagent/agent-adapters@workspace:packages/agent-adapters"
   dependencies:
+    "@agentclientprotocol/sdk": "npm:2.12.0"
     "@anthropic-ai/claude-agent-sdk": "npm:^0.3.301"
     "@anthropic-ai/sdk": "npm:0.103.0"
     "@dzupagent/adapter-rules": "npm:0.1.0"

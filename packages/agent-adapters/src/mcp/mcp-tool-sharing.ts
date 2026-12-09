@@ -200,6 +200,7 @@ export class MCPToolSharingBridge {
       case "pi":
       case "opencode":
       case "cline":
+      case "acp":
         throw new ForgeError({
           code: "CAPABILITY_DENIED",
           message: `MCP tool sharing is not implemented for ${providerId}`,

@@ -108,6 +108,35 @@ importable) and `cliAvailable` (the underlying CLI binary responds to
 `--version`) so callers can degrade gracefully when either side is
 missing.
 
+## Local ACP v1 sessions
+
+The `@dzupagent/agent-adapters/acp` subpath is for a trusted local host, not the
+built-in provider catalog. `probeAcpReadiness(spec)` opens and tears down a v1
+session without prompting or authenticating. `AcpSession.open(spec, localSessionId)`
+opens a separate live session. Call `session.prompt({ prompt, signal }, onEvent)`
+for each turn; it emits adapter events and returns the terminal event. A live
+session refuses overlapping turns. Call `session.close()` or abort its lifetime
+signal on revocation or shutdown. After `ACP_SESSION_LOST`, start a new Agents
+session rather than retrying or replaying the prompt. Keep native ACP state and
+the launch spec local; the caller owns installation revisions and authorization.
+
+The restricted launcher currently requires x64 or arm64 Linux with `/usr/bin/bwrap`
+support for user/PID/network namespaces, FD mounts and seccomp, and a merged `/usr`
+runtime. Use dedicated, disjoint host directories outside the Worker user's home
+and state: an executable and its packaged dependencies under `agentRoot`, a
+`workspaceRoot`, and an `agentHome` containing only that agent's local sign-in
+state. Supply Worker key/state locations in `protectedPaths`. The agent, workspace
+and agent home appear as `/agent`, `/workspace` and `/agent-home`; use those paths
+in arguments. Keep these roots free of other clients' data, shared IPC endpoints,
+and mounts or hard links to sensitive files. The Worker environment is not inherited.
+
+Network access is disabled by default. If needed, an administrator must provision
+a dedicated namespace under `/run/netns` with the intended egress policy and grant
+the launcher permission to join it via `/usr/bin/nsenter`. Supply a resolver file
+for that namespace if needed. There is no shared-network or unsandboxed fallback.
+The client provides no filesystem, terminal, or MCP access, and denies permission
+requests. The subprocess fixture suite requires working Bubblewrap and `/usr/bin/node`.
+
 ## Factory functions
 
 In addition to the adapter classes, this package exports thin factory

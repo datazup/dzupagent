@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     "codex-goal-control": "src/codex-goal-control.ts",
     providers: "src/providers.ts",
+    "acp/index": "src/acp/index.ts",
     orchestration: "src/orchestration.ts",
     workflow: "src/workflow.ts",
     http: "src/http.ts",
@@ -34,6 +35,7 @@ export default defineConfig({
   sourcemap: true,
   external: [
     /^@dzupagent\//,
+    "@agentclientprotocol/sdk",
     "@anthropic-ai/claude-agent-sdk",
     "@openai/codex-sdk",
     "@earendil-works/pi-coding-agent",
