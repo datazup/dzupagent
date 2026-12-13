@@ -18,6 +18,8 @@ export default defineConfig({
     "src/provider-session.ts",
     "src/recursive-scope/index.ts",
     "src/pipeline-artifact/index.ts",
+    "src/prompt-assembly.ts",
+    "src/next-action.ts",
   ],
   format: ["esm"],
   dts: false,

@@ -95,3 +95,26 @@ nothing.
 ## License
 
 MIT
+
+## Prompt assembly and next action
+
+The `prompt-assembly` subpath defines `dzupagent.promptAssemblyManifest/v1`:
+a description of one assembled model request by reference and digest only
+(instruction layers, untrusted context items with provenance and freshness,
+omissions with reason codes, the token budget, provider-neutral cache-prefix
+markers, output contracts and the retention class). It never holds prompt or
+context text. `validatePromptAssemblyManifest` is pure, never throws and
+returns stable error codes for its shape and rules (context never doubles as
+an instruction, no duplicates, omitted means not included, no stale source
+included, budget arithmetic, cache markers inside the instruction prefix, no
+secret or URL in a ref).
+
+The `next-action` subpath is a typed port of the Workspace Scripts
+`datazup/next-action/v1` record (`workspace/lib/next-action-record.mjs` at
+`a29cfaf8`): the same schema id, fields, continuation rules and error codes,
+with `validateNextAction`, `scopeRemaining` and the summary helpers. Scripts
+remains the writer and the authority; the digest, binding and file readers
+are not ported.
+
+Both subpaths are contracts only: nothing in DzupAgent emits or consumes them
+yet.

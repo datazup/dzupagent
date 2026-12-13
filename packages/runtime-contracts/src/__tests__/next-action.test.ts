@@ -1,5 +1,5 @@
 // Restates, for the ported functions, the cases of Scripts `workspace/lane-steward/next-action.test.mjs` at
-// a29cfaf874a647b87f920b346c9be826d7092ee8 (DZA-PROMPT-ASSEMBLY-CONTRACT-USER1-20261205-R1). The digest, binding and
+// a29cfaf874a647b87f920b346c9be826d7092ee8 (DZA-PROMPT-ASSEMBLY-CONTRACT-USER1-20261212-R2). The digest, binding and
 // file-reader tests are not restated: those functions are not ported.
 import { describe, expect, it } from "vitest";
 
