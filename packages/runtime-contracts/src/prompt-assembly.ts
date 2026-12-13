@@ -95,8 +95,9 @@ export interface PromptAssemblyValidation {
 const SECRET_OR_URL = /(?:api[_-]?key|token|password|secret)\s*[:=]\s*\S{8,}|https?:\/\//i;
 const ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
-// eslint-disable-next-line security/detect-unsafe-regex -- fixed anchored ISO-8601 pattern; the only nested quantifier is an optional bounded fraction
-const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/;
+// The optional fraction is captured up to the zone designator and checked on its own, so no quantifier is nested.
+const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})([^Z+-]*)(?:Z|[+-](\d{2}):(\d{2}))$/;
+const FRACTION = /^\.\d{1,9}$/;
 
 type Shape = Readonly<Record<string, boolean>>; // key -> required
 const SHAPES = {
@@ -130,7 +131,10 @@ const includes = (list: readonly string[], value: unknown): boolean => typeof va
 function isInstant(value: unknown): boolean {
   const m = typeof value === "string" ? INSTANT.exec(value) : null;
   if (!m) return false;
-  const [year, month, day, hour, minute, second, oh, om] = m.slice(1).map((part) => Number(part ?? 0)) as number[];
+  const [, yyyy, mm, dd, hh, mi, ss, fraction, zoneHour, zoneMinute] = m;
+  if (fraction && !FRACTION.test(fraction)) return false;
+  const [year, month, day, hour, minute, second, oh, om] = [yyyy, mm, dd, hh, mi, ss, zoneHour, zoneMinute]
+    .map((part) => Number(part ?? 0)) as number[];
   const leap = year! % 4 === 0 && (year! % 100 !== 0 || year! % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month! - 1];
   return Boolean(days) && day! >= 1 && day! <= days! && hour! <= 23 && minute! <= 59 && second! <= 59 && oh! <= 23

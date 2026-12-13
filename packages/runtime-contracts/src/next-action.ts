@@ -77,13 +77,21 @@ const CHECK_KEYS: readonly string[] = Object.freeze(["id", "text", "state", "evi
 /** The Steward packet id grammar (Scripts `core.mjs` PACKET_ID). */
 // eslint-disable-next-line security/detect-unsafe-regex -- restated from Scripts; source must stay identical, input length is bounded by the lookahead
 export const NEXT_ACTION_PACKET_ID = /^(?=.{3,120}$)[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{8}(?:-R\d+)?$/;
-// eslint-disable-next-line security/detect-unsafe-regex -- restated from Scripts; hyphen-delimited groups cannot backtrack ambiguously
-const PACKET_IN_TEXT = /(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{8}(?:-R\d+)?(?![A-Za-z0-9-])/;
+// A packet id named in prose is always a whole ASCII alphanumeric-and-hyphen token (the Scripts boundaries exclude
+// exactly those characters), so the text is split into maximal tokens and each token is checked segment by segment.
+const TEXT_TOKEN = /[A-Za-z0-9-]+/g;
+const namesPacket = (text: string): boolean => (text.match(TEXT_TOKEN) ?? []).some((token) => {
+  const segments = token.split("-");
+  if (/^R\d+$/.test(segments[segments.length - 1] ?? "")) segments.pop();
+  const date = segments.pop() ?? "";
+  return /^\d{8}$/.test(date) && /^[A-Z]/.test(segments[0] ?? "") && segments.every((part) => /^[A-Z0-9]+$/.test(part));
+});
 const PATH_PART = /^[A-Za-z0-9@._+-]+$/;
 const CHECK_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const SHA1 = /^[0-9a-f]{40}$/;
-// eslint-disable-next-line security/detect-unsafe-regex -- fixed anchored ISO-8601 pattern; the only nested quantifier is an optional bounded fraction
-const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/;
+// The optional fraction is captured up to the zone designator and checked on its own, so no quantifier is nested.
+const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})([^Z+-]*)(?:Z|[+-](\d{2}):(\d{2}))$/;
+const FRACTION = /^\.\d{1,9}$/;
 
 /** The Steward secret/URL refusal (Scripts `core.mjs` SECRET_OR_URL). */
 export const SECRET_OR_URL = /(?:api[_-]?key|token|password|secret)\s*[:=]\s*\S{8,}|https?:\/\//i;
@@ -93,8 +101,9 @@ export const NEXT_ACTION_SUMMARY_REFUSED = "(next action withheld: it matches th
 function isNextActionInstant(value: unknown): boolean {
   const m = typeof value === "string" ? INSTANT.exec(value) : null;
   if (!m) return false;
-  const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = m
-    .slice(1)
+  const [, yyyy, mm, dd, hh, mi, ss, fraction, zoneHour, zoneMinute] = m;
+  if (fraction && !FRACTION.test(fraction)) return false;
+  const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = [yyyy, mm, dd, hh, mi, ss, zoneHour, zoneMinute]
     .map((part) => Number(part ?? 0)) as [number, number, number, number, number, number, number, number];
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
@@ -168,7 +177,7 @@ export function validateNextAction(value: unknown): NextActionValidation {
     if (record.continuation === "none" && (unmet.length || blocked.length)) errors.push("rule:none_requires_every_check_met");
     if (record.continuation === "same_task_slice" && !unmet.length) errors.push("rule:same_task_slice_requires_unmet");
     if (record.continuation === "new_packet" && unmet.length) errors.push("rule:new_packet_requires_no_unmet");
-    if (record.continuation === "new_packet" && !PACKET_IN_TEXT.test(record.action)) {
+    if (record.continuation === "new_packet" && !namesPacket(String(record.action))) {
       errors.push("rule:new_packet_action_names_packet");
     }
     if (record.safeToAutoRun === true && record.authorityNeeded.length) {

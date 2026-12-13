@@ -175,3 +175,33 @@ describe("scopeRemaining and summaries (datazup/next-action/v1 port)", () => {
     for (const summary of ["", " padded ", "two\nlines", "x".repeat(241), 7, null]) expect(nextActionSummaryAdmitted(summary)).toBe(false);
   });
 });
+
+describe("linear restatements keep the Scripts boundaries", () => {
+  const atRefused = (at: string) => validateNextAction(record({ at })).errors.includes("at");
+  const named = (action: string) =>
+    !validateNextAction(record({ continuation: "new_packet", action })).errors.includes("rule:new_packet_action_names_packet");
+
+  it("accepts 1 to 9 fractional digits and refuses 0 or 10", () => {
+    for (const fraction of ["", ".1", ".123456789"]) expect(atRefused(`2026-11-07T17:00:00${fraction}Z`)).toBe(false);
+    for (const fraction of [".", ".1234567890", ".12a", ",1", ".1.2"]) {
+      expect(atRefused(`2026-11-07T17:00:00${fraction}Z`)).toBe(true);
+    }
+  });
+
+  it("refuses impossible dates and out-of-range offsets", () => {
+    expect(atRefused("2026-02-29T00:00:00Z")).toBe(true);
+    expect(atRefused("2028-02-29T00:00:00+23:59")).toBe(false);
+    expect(atRefused("2026-11-07T00:00:00+24:00")).toBe(true);
+    expect(atRefused("2026-11-07T00:00:00-00:60")).toBe(true);
+    expect(atRefused("2026-11-07T00:00:00.5+01")).toBe(true);
+  });
+
+  it("finds a packet id only as a whole token", () => {
+    for (const action of ["Admit A-20261107.", "(AB-C2-20261107-R12)", "x_A-20261107_y", `Admit ${"AB-".repeat(60)}20261107`]) {
+      expect(named(action)).toBe(true);
+    }
+    for (const action of ["aA-20261107", "A-20261107-", "-A-20261107", "A--20261107", "A-2026110", "A-20261107-R", "A-20261107x", "20261107-R1"]) {
+      expect(named(action)).toBe(false);
+    }
+  });
+});
