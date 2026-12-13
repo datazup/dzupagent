@@ -75,11 +75,14 @@ const KEYS: readonly string[] = Object.freeze([...REQUIRED, "head", "tree"]);
 const CHECK_KEYS: readonly string[] = Object.freeze(["id", "text", "state", "evidence"]);
 
 /** The Steward packet id grammar (Scripts `core.mjs` PACKET_ID). */
+// eslint-disable-next-line security/detect-unsafe-regex -- restated from Scripts; source must stay identical, input length is bounded by the lookahead
 export const NEXT_ACTION_PACKET_ID = /^(?=.{3,120}$)[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{8}(?:-R\d+)?$/;
+// eslint-disable-next-line security/detect-unsafe-regex -- restated from Scripts; hyphen-delimited groups cannot backtrack ambiguously
 const PACKET_IN_TEXT = /(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{8}(?:-R\d+)?(?![A-Za-z0-9-])/;
 const PATH_PART = /^[A-Za-z0-9@._+-]+$/;
 const CHECK_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const SHA1 = /^[0-9a-f]{40}$/;
+// eslint-disable-next-line security/detect-unsafe-regex -- fixed anchored ISO-8601 pattern; the only nested quantifier is an optional bounded fraction
 const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/;
 
 /** The Steward secret/URL refusal (Scripts `core.mjs` SECRET_OR_URL). */

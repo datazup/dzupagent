@@ -95,6 +95,7 @@ export interface PromptAssemblyValidation {
 const SECRET_OR_URL = /(?:api[_-]?key|token|password|secret)\s*[:=]\s*\S{8,}|https?:\/\//i;
 const ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
+// eslint-disable-next-line security/detect-unsafe-regex -- fixed anchored ISO-8601 pattern; the only nested quantifier is an optional bounded fraction
 const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/;
 
 type Shape = Readonly<Record<string, boolean>>; // key -> required
