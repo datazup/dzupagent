@@ -89,6 +89,14 @@
     "./fixtures/provider-session-conformance-v1.json": {
       "types": "./fixtures/provider-session-conformance-v1.d.ts",
       "default": "./fixtures/provider-session-conformance-v1.json"
+    },
+    "./prompt-assembly": {
+      "import": "./dist/prompt-assembly.js",
+      "types": "./dist/prompt-assembly.d.ts"
+    },
+    "./next-action": {
+      "import": "./dist/next-action.js",
+      "types": "./dist/next-action.d.ts"
     }
   },
   "files": [
