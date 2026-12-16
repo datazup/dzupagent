@@ -113,6 +113,9 @@ function isNextActionInstant(value: unknown): boolean {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
+/** Property read with the optional-chaining semantics of the Scripts original (arrays and functions are read too). */
+const prop = (value: unknown, key: string): unknown =>
+  value === null || value === undefined ? undefined : (value as Record<string, unknown>)[key];
 const text = (value: unknown, max: number): boolean =>
   typeof value === "string" && value.trim().length > 0 && value.length <= max;
 const texts = (value: unknown, max: number, limit = 64): boolean =>
@@ -189,10 +192,10 @@ export function validateNextAction(value: unknown): NextActionValidation {
 
 /** The ids of the checks still open: `{ unmet, blocked }`. */
 export function scopeRemaining(record: unknown): NextActionScopeRemaining {
-  const raw = isRecord(record) && Array.isArray(record.acceptanceChecks) ? (record.acceptanceChecks as unknown[]) : [];
+  const checks = prop(record, "acceptanceChecks");
+  const raw = Array.isArray(checks) ? (checks as unknown[]) : [];
   const ids = (state: NextActionCheckState): readonly string[] =>
-    Object.freeze(raw.filter((check) => isRecord(check) && check.state === state)
-      .map((check) => (check as Record<string, unknown>).id as string));
+    Object.freeze(raw.filter((check) => prop(check, "state") === state).map((check) => prop(check, "id") as string));
   return Object.freeze({ unmet: ids("unmet"), blocked: ids("blocked") });
 }
 
@@ -200,7 +203,7 @@ const LINE_BREAKING = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
 
 /** One line of at most 240 characters naming the next slice; text matching the secret/URL pattern is withheld. */
 export function nextActionSummary(record: unknown): string {
-  const action = isRecord(record) ? record.action : undefined;
+  const action = prop(record, "action");
   const original = String(typeof action === "string" ? action : "");
   const line = original.replace(LINE_BREAKING, " ").replace(/\s+/gu, " ").trim();
   if (!line) return "";

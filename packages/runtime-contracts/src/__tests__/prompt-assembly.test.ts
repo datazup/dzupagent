@@ -75,7 +75,26 @@ describe("validatePromptAssemblyManifest: shape", () => {
       const layers = [{ kind: "system", ref: "s", contentSha256: sha(1), tokens }];
       expect(codes(manifest({ instructionLayers: layers }))).toContain("instructionLayers[0].tokens");
     }
-    expect(codes(manifest({ budget: { limitTokens: 0, usedTokens: 0, compression: "none" } }))).toContain("budget");
+    expect(codes(manifest({ budget: { limitTokens: 0, usedTokens: 0, compression: "none" } }))).toContain("budget.limitTokens");
+  });
+
+  it("reports each invalid budget field under its own code", () => {
+    for (const bad of [-1, 1.5, Number.NaN, 10_000_001, "9"]) {
+      expect(codes(manifest({ budget: { limitTokens: 1000, usedTokens: bad, compression: "none" } }))).toEqual(["budget.usedTokens"]);
+      expect(codes(manifest({ budget: { limitTokens: bad, usedTokens: 0, compression: "none" } }))).toContain("budget.limitTokens");
+      expect(codes(manifest({ budget: { limitTokens: 1000, usedTokens: 200, compression: "compressed", beforeTokens: bad } })))
+        .toContain("budget.beforeTokens");
+    }
+    expect(codes(manifest({ budget: { limitTokens: 1000, usedTokens: 200, compression: "gzip" } }))).toContain("budget.compression");
+  });
+
+  it("validates every array position, holes included", () => {
+    const holes = (length: number): unknown[] => new Array(length);
+    expect(codes(manifest({ instructionLayers: holes(1) }))).toContain("instructionLayers[0]:type");
+    expect(validatePromptAssemblyManifest(manifest({ instructionLayers: holes(1) })).ok).toBe(false);
+    expect(codes(manifest({ contextItems: holes(2) }))).toContain("contextItems[0]:type");
+    expect(codes(manifest({ omissions: holes(1) }))).toContain("omissions[0]:type");
+    expect(codes(manifest({ cache: { markers: holes(1) } }))).toContain("cache.markers[0]:type");
   });
 
   it("keeps the documented vocabularies", () => {

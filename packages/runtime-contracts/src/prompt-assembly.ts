@@ -161,7 +161,8 @@ export function validatePromptAssemblyManifest(value: unknown): PromptAssemblyVa
   const array = (node: Record<string, unknown>, key: string, min: number, max: number): unknown[] => {
     const list = node[key];
     if (!Array.isArray(list) || list.length < min || list.length > max) { if (Object.hasOwn(node, key)) err(key); return []; }
-    return list;
+    // A hole is not skipped by forEach; Array.from turns it into undefined so every position is validated.
+    return Array.from(list as unknown[]);
   };
 
   if (!shape(value, "root", "manifest")) return Object.freeze({ ok: false, errors: Object.freeze(errors) });
@@ -246,10 +247,13 @@ export function validatePromptAssemblyManifest(value: unknown): PromptAssemblyVa
 
   if (Object.hasOwn(value, "budget") && shape(value.budget, "budget", "budget")) {
     const { limitTokens, usedTokens, compression, beforeTokens } = value.budget;
+    if (!(isTokens(limitTokens) && limitTokens >= 1)) err("budget.limitTokens");
+    if (!isTokens(usedTokens)) err("budget.usedTokens");
+    if (!includes(PROMPT_BUDGET_COMPRESSION, compression)) err("budget.compression");
+    if (beforeTokens !== undefined && !isTokens(beforeTokens)) err("budget.beforeTokens");
     const shapeOk = isTokens(limitTokens) && limitTokens >= 1 && isTokens(usedTokens)
       && includes(PROMPT_BUDGET_COMPRESSION, compression) && (beforeTokens === undefined || isTokens(beforeTokens));
-    if (!shapeOk) err("budget");
-    else {
+    if (shapeOk) {
       if (usedTokens !== tokenSum) err("rule:budget_sum");
       if (usedTokens > limitTokens && compression !== "over-budget") err("rule:budget_exceeded");
       if (compression === "compressed" && !(beforeTokens !== undefined && beforeTokens > usedTokens)) err("rule:compression_before");

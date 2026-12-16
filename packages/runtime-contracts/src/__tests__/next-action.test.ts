@@ -136,6 +136,17 @@ describe("validateNextAction (datazup/next-action/v1 port)", () => {
 });
 
 describe("scopeRemaining and summaries (datazup/next-action/v1 port)", () => {
+  it("reads properties of arrays and functions as the Scripts original does", () => {
+    const arrayRecord = Object.assign([], { acceptanceChecks: [{ id: "A", state: "unmet" }], action: "from an array" });
+    const fnRecord = Object.assign(() => undefined, { acceptanceChecks: [{ id: "B", state: "blocked" }], action: "from a function" });
+    const checkArray = Object.assign([], { id: "C", state: "unmet" });
+    expect(JSON.parse(JSON.stringify(scopeRemaining(arrayRecord)))).toEqual({ unmet: ["A"], blocked: [] });
+    expect(JSON.parse(JSON.stringify(scopeRemaining(fnRecord)))).toEqual({ unmet: [], blocked: ["B"] });
+    expect(JSON.parse(JSON.stringify(scopeRemaining({ acceptanceChecks: [checkArray] })))).toEqual({ unmet: ["C"], blocked: [] });
+    expect(nextActionSummary(arrayRecord)).toBe("from an array");
+    expect(nextActionSummary(fnRecord)).toBe("from a function");
+  });
+
   it("scopeRemaining lists the unmet and blocked check ids", () => {
     const value = record({ acceptanceChecks: [{ id: "A", text: "a", state: "unmet" }, { id: "B", text: "b", state: "met" },
       { id: "C", text: "c", state: "blocked" }, { id: "D", text: "d", state: "unmet" }] });
