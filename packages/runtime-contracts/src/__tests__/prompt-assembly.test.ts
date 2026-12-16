@@ -88,6 +88,32 @@ describe("validatePromptAssemblyManifest: shape", () => {
     expect(codes(manifest({ budget: { limitTokens: 1000, usedTokens: 200, compression: "gzip" } }))).toContain("budget.compression");
   });
 
+  it("refuses a digest with a trailing line terminator", () => {
+    for (const tail of ["\n", "\r\n", "\u2028"]) {
+      const layers = [{ kind: "system", ref: "s", contentSha256: `${sha(1)}${tail}`, tokens: 1 }];
+      expect(codes(manifest({ instructionLayers: layers, budget: { limitTokens: 10, usedTokens: 1, compression: "none" }, contextItems: [], omissions: [] })))
+        .toContain("instructionLayers[0].contentSha256");
+    }
+  });
+
+  it("never throws, whatever inspecting the value does", () => {
+    const thrower = (): never => { throw new Error("boom"); };
+    const hostile: unknown[] = [
+      new Proxy({}, { ownKeys: thrower }),
+      new Proxy({}, { get: thrower, has: thrower, getOwnPropertyDescriptor: thrower, ownKeys: () => ["schema"] }),
+      Object.defineProperty(manifest(), "instructionLayers", { get: thrower, enumerable: true }),
+      Object.defineProperty(manifest(), "budget", { get: thrower, enumerable: true }),
+      manifest({ instructionLayers: new Proxy([], { get: thrower }) }),
+      manifest({ contextItems: new Proxy([{}], { get: thrower }) }),
+    ];
+    for (const value of hostile) {
+      const result = validatePromptAssemblyManifest(value);
+      expect(result.ok).toBe(false);
+      expect(Object.isFrozen(result)).toBe(true);
+      expect(result.errors.length).toBeGreaterThan(0);
+    }
+  });
+
   it("validates every array position, holes included", () => {
     const holes = (length: number): unknown[] => new Array(length);
     expect(codes(manifest({ instructionLayers: holes(1) }))).toContain("instructionLayers[0]:type");

@@ -142,7 +142,16 @@ function isInstant(value: unknown): boolean {
 }
 
 /** Validates shape and rules. Returns a frozen `{ ok, errors }`; never throws. */
+/** Never throws: an accessor, proxy or iterator that throws while the value is inspected is a refused manifest. */
 export function validatePromptAssemblyManifest(value: unknown): PromptAssemblyValidation {
+  try {
+    return validateManifest(value);
+  } catch {
+    return Object.freeze({ ok: false, errors: Object.freeze(["manifest:unreadable"]) });
+  }
+}
+
+function validateManifest(value: unknown): PromptAssemblyValidation {
   const errors: string[] = [];
   const err = (code: string): void => { if (!errors.includes(code)) errors.push(code); };
   const shape = (node: unknown, kind: keyof typeof SHAPES, path: string): node is Record<string, unknown> => {
