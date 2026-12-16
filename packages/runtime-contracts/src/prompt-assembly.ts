@@ -187,7 +187,7 @@ function validateManifest(value: unknown): PromptAssemblyValidation {
   if (Object.hasOwn(value, "profiles") && shape(value.profiles, "profiles", "profiles")) {
     for (const key of ["personaRef", "taskRef", "roleRef"]) ref(value.profiles, key, "profiles");
     const blueprint = value.profiles.blueprint;
-    if (blueprint !== undefined && shape(blueprint, "blueprint", "profiles.blueprint")) {
+    if (Object.hasOwn(value.profiles, "blueprint") && shape(blueprint, "blueprint", "profiles.blueprint")) {
       ref(blueprint, "id", "profiles.blueprint");
       if (Object.hasOwn(blueprint, "version") && !(isCount(blueprint.version) && blueprint.version >= 1)) {
         err("profiles.blueprint.version");

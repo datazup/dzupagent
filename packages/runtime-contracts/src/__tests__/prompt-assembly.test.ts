@@ -123,6 +123,30 @@ describe("validatePromptAssemblyManifest: shape", () => {
     expect(validatePromptAssemblyManifest(manifest({ budget: budget({}) })).ok).toBe(true);
   });
 
+  it("refuses every optional field that is present but undefined, and accepts its omission", () => {
+    const base = manifest();
+    const withUndefined: Array<[string, Record<string, unknown>]> = [
+      ["provider.model", manifest({ provider: { id: "anthropic", model: undefined } })],
+      ["profiles.personaRef", manifest({ profiles: { personaRef: undefined } })],
+      ["profiles.taskRef", manifest({ profiles: { taskRef: undefined } })],
+      ["profiles.roleRef", manifest({ profiles: { roleRef: undefined } })],
+      ["profiles.blueprint", manifest({ profiles: { blueprint: undefined } })],
+      ["output.structuredOutputSchemaRef", manifest({ output: { structuredOutputSchemaRef: undefined, nextActionSchema: "datazup/next-action/v1" } })],
+      ["output.nextActionSchema", manifest({ output: { structuredOutputSchemaRef: "schema/answer@1", nextActionSchema: undefined } })],
+      ["budget.beforeTokens", manifest({ budget: { limitTokens: 1000, usedTokens: 200, compression: "none", beforeTokens: undefined } })],
+    ];
+    for (const [field, value] of withUndefined) {
+      expect(validatePromptAssemblyManifest(value).ok, field).toBe(false);
+    }
+    const items = base.contextItems as Array<Record<string, unknown>>;
+    const itemUndefined = manifest({ contextItems: [{ ...items[0], dedupKey: undefined }, items[1]] });
+    expect(validatePromptAssemblyManifest(itemUndefined).ok, "contextItems[].dedupKey").toBe(false);
+    const revisionUndefined = manifest({ contextItems: [{ ...items[0], provenance: { ref: "memory/x", revision: undefined } }, items[1]] });
+    expect(validatePromptAssemblyManifest(revisionUndefined).ok, "provenance.revision").toBe(false);
+    expect(codes(manifest({ profiles: { blueprint: undefined } }))).toContain("profiles.blueprint:type");
+    expect(validatePromptAssemblyManifest(manifest({ profiles: { personaRef: "persona/assistant" } })).ok).toBe(true);
+  });
+
   it("validates every array position, holes included", () => {
     const holes = (length: number): unknown[] => new Array(length);
     expect(codes(manifest({ instructionLayers: holes(1) }))).toContain("instructionLayers[0]:type");
