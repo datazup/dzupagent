@@ -187,7 +187,7 @@ function validateManifest(value: unknown): PromptAssemblyValidation {
   if (Object.hasOwn(value, "profiles") && shape(value.profiles, "profiles", "profiles")) {
     for (const key of ["personaRef", "taskRef", "roleRef"]) ref(value.profiles, key, "profiles");
     const blueprint = value.profiles.blueprint;
-    if (blueprint !== undefined && shape(blueprint, "blueprint", "profiles.blueprint")) {
+    if (Object.hasOwn(value.profiles, "blueprint") && shape(blueprint, "blueprint", "profiles.blueprint")) {
       ref(blueprint, "id", "profiles.blueprint");
       if (Object.hasOwn(blueprint, "version") && !(isCount(blueprint.version) && blueprint.version >= 1)) {
         err("profiles.blueprint.version");
@@ -259,14 +259,15 @@ function validateManifest(value: unknown): PromptAssemblyValidation {
     if (!(isTokens(limitTokens) && limitTokens >= 1)) err("budget.limitTokens");
     if (!isTokens(usedTokens)) err("budget.usedTokens");
     if (!includes(PROMPT_BUDGET_COMPRESSION, compression)) err("budget.compression");
-    if (beforeTokens !== undefined && !isTokens(beforeTokens)) err("budget.beforeTokens");
+    const hasBefore = Object.hasOwn(value.budget, "beforeTokens");
+    if (hasBefore && !isTokens(beforeTokens)) err("budget.beforeTokens");
     const shapeOk = isTokens(limitTokens) && limitTokens >= 1 && isTokens(usedTokens)
-      && includes(PROMPT_BUDGET_COMPRESSION, compression) && (beforeTokens === undefined || isTokens(beforeTokens));
+      && includes(PROMPT_BUDGET_COMPRESSION, compression) && (!hasBefore || isTokens(beforeTokens));
     if (shapeOk) {
       if (usedTokens !== tokenSum) err("rule:budget_sum");
       if (usedTokens > limitTokens && compression !== "over-budget") err("rule:budget_exceeded");
-      if (compression === "compressed" && !(beforeTokens !== undefined && beforeTokens > usedTokens)) err("rule:compression_before");
-      if (compression === "none" && beforeTokens !== undefined) err("rule:compression_before");
+      if (compression === "compressed" && !(hasBefore && (beforeTokens as number) > usedTokens)) err("rule:compression_before");
+      if (compression === "none" && hasBefore) err("rule:compression_before");
     }
   }
 
