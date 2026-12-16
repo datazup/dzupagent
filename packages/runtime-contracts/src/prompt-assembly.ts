@@ -259,14 +259,15 @@ function validateManifest(value: unknown): PromptAssemblyValidation {
     if (!(isTokens(limitTokens) && limitTokens >= 1)) err("budget.limitTokens");
     if (!isTokens(usedTokens)) err("budget.usedTokens");
     if (!includes(PROMPT_BUDGET_COMPRESSION, compression)) err("budget.compression");
-    if (beforeTokens !== undefined && !isTokens(beforeTokens)) err("budget.beforeTokens");
+    const hasBefore = Object.hasOwn(value.budget, "beforeTokens");
+    if (hasBefore && !isTokens(beforeTokens)) err("budget.beforeTokens");
     const shapeOk = isTokens(limitTokens) && limitTokens >= 1 && isTokens(usedTokens)
-      && includes(PROMPT_BUDGET_COMPRESSION, compression) && (beforeTokens === undefined || isTokens(beforeTokens));
+      && includes(PROMPT_BUDGET_COMPRESSION, compression) && (!hasBefore || isTokens(beforeTokens));
     if (shapeOk) {
       if (usedTokens !== tokenSum) err("rule:budget_sum");
       if (usedTokens > limitTokens && compression !== "over-budget") err("rule:budget_exceeded");
-      if (compression === "compressed" && !(beforeTokens !== undefined && beforeTokens > usedTokens)) err("rule:compression_before");
-      if (compression === "none" && beforeTokens !== undefined) err("rule:compression_before");
+      if (compression === "compressed" && !(hasBefore && (beforeTokens as number) > usedTokens)) err("rule:compression_before");
+      if (compression === "none" && hasBefore) err("rule:compression_before");
     }
   }
 

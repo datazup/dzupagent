@@ -114,6 +114,15 @@ describe("validatePromptAssemblyManifest: shape", () => {
     }
   });
 
+  it("treats an explicitly present beforeTokens as present, even when undefined", () => {
+    const budget = (extra: Record<string, unknown>, compression = "none"): Record<string, unknown> =>
+      ({ limitTokens: 1000, usedTokens: 200, compression, ...extra });
+    expect(codes(manifest({ budget: budget({ beforeTokens: undefined }) }))).toContain("budget.beforeTokens");
+    expect(codes(manifest({ budget: budget({ beforeTokens: undefined }, "compressed") }))).toContain("budget.beforeTokens");
+    expect(codes(manifest({ budget: budget({ beforeTokens: 900 }) }))).toContain("rule:compression_before");
+    expect(validatePromptAssemblyManifest(manifest({ budget: budget({}) })).ok).toBe(true);
+  });
+
   it("validates every array position, holes included", () => {
     const holes = (length: number): unknown[] => new Array(length);
     expect(codes(manifest({ instructionLayers: holes(1) }))).toContain("instructionLayers[0]:type");
