@@ -33,11 +33,11 @@
     "@google-cloud/bigquery": "^8.1.1",
     "better-sqlite3": "^12.8.0",
     "duckdb": "^1.4.4",
-    "mssql": "^12.2.1",
-    "mysql2": "^3.19.1",
+    "mssql": "^12.7.0",
+    "mysql2": "^3.24.7",
     "node-sql-parser": "^5.4.0",
     "pg": "^8.13.0",
-    "snowflake-sdk": "^2.3.6"
+    "snowflake-sdk": "^3.3.0"
   },
   "peerDependencies": {
     "@langchain/core": ">=1.0.0",
