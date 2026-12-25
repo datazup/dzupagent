@@ -27,6 +27,8 @@ import type {
 } from "./model-discovery-types.js";
 import {
   acpModelEntry,
+  acpObservationError,
+  acpSessionModelCatalog,
   createCatalog,
   defaultRunCommand,
 } from "./model-catalog-builders.js";
@@ -672,9 +674,7 @@ export function parseAcpModelCatalogObservation(
       );
     }
     if (message["error"] !== undefined) {
-      throw new Error(
-        `${providerDisplayName(providerId)} ACP catalog observation reported an error`,
-      );
+      throw acpObservationError(providerId, message["error"]);
     }
     if (message["result"] === undefined) continue;
     if (
@@ -690,13 +690,11 @@ export function parseAcpModelCatalogObservation(
       message["result"],
       `${providerDisplayName(providerId)} ACP result`,
     );
-    if (result["models"] === undefined || result["models"] === null) continue;
-    candidates.push(
-      strictObjectValue(
-        result["models"],
-        `${providerDisplayName(providerId)} ACP models result`,
-      ),
+    const sessionCatalog = acpSessionModelCatalog(
+      result,
+      `${providerDisplayName(providerId)} ACP result`,
     );
+    if (sessionCatalog) candidates.push(sessionCatalog);
   }
   if (candidates.length !== 1) {
     throw new Error(

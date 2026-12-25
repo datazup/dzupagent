@@ -109,6 +109,109 @@ export function acpModelEntry(
   };
 }
 
+/** JSON-RPC error code ACP reserves for "authentication required". */
+const ACP_AUTH_REQUIRED = -32000;
+
+/** Describes an ACP refusal by its code only; agent text is never passed on. */
+export function acpObservationError(
+  providerId: AcpCatalogProviderId,
+  error: unknown,
+): Error {
+  const outcome =
+    objectValue(error)["code"] === ACP_AUTH_REQUIRED
+      ? "requires sign-in"
+      : "reported an error";
+  return new Error(
+    `${providerDisplayName(providerId)} ACP catalog observation ${outcome}`,
+  );
+}
+
+/**
+ * Reads the model list of an ACP `session/new` result in the shape
+ * `{ currentModelId, availableModels }`, or undefined when it has none.
+ *
+ * ACP removed the `models` field on 2026-06-01. Current agents list their
+ * models as the options of a select in `configOptions`, flat or in groups.
+ * The agent orders its options by priority, so the first option of category
+ * `model` is used. The category is optional in ACP, hence the fallback to the
+ * ID `model`. Older agents still answer with `models`.
+ */
+export function acpSessionModelCatalog(
+  result: Record<string, unknown>,
+  label: string,
+): Record<string, unknown> | undefined {
+  const configOptions = result["configOptions"];
+  if (configOptions !== undefined && configOptions !== null) {
+    if (!Array.isArray(configOptions)) {
+      throw new Error(`${label} configOptions must be an array`);
+    }
+    const options = configOptions.map((option, index) =>
+      strictObjectValue(option, `${label} configOptions[${index}]`),
+    );
+    const modelOption =
+      options.find((option) => option["category"] === "model") ??
+      options.find((option) => option["id"] === "model");
+    if (modelOption) {
+      return acpSelectModelCatalog(modelOption, `${label} model option`);
+    }
+  }
+  const models = result["models"];
+  return models === undefined || models === null
+    ? undefined
+    : strictObjectValue(models, `${label} models`);
+}
+
+/** Rejects a malformed option as a whole; the model rows are checked later. */
+function acpSelectModelCatalog(
+  select: Record<string, unknown>,
+  label: string,
+): Record<string, unknown> {
+  requireText(select, ["id", "name"], label);
+  if (select["type"] !== "select") {
+    throw new Error(`${label} is not a select`);
+  }
+  if (!Array.isArray(select["options"])) {
+    throw new Error(`${label} omitted options`);
+  }
+  const entries = select["options"].map((raw, index) =>
+    strictObjectValue(raw, `${label} at index ${index}`),
+  );
+  const isGroup = (entry: Record<string, unknown>) =>
+    entry["group"] !== undefined;
+  if (entries.some(isGroup) && !entries.every(isGroup)) {
+    throw new Error(`${label} mixes groups and single options`);
+  }
+  const values = entries.flatMap((entry, index) => {
+    if (!isGroup(entry)) return [entry];
+    const groupLabel = `${label} group at index ${index}`;
+    requireText(entry, ["group", "name"], groupLabel);
+    if (!Array.isArray(entry["options"])) {
+      throw new Error(`${groupLabel} omitted options`);
+    }
+    return entry["options"].map((raw, option) =>
+      strictObjectValue(raw, `${groupLabel}, option ${option}`),
+    );
+  });
+  return {
+    currentModelId: select["currentValue"],
+    availableModels: values.map((value) => ({
+      modelId: value["value"],
+      name: value["name"],
+      _meta: value["_meta"],
+    })),
+  };
+}
+
+function requireText(
+  value: Record<string, unknown>,
+  fields: readonly string[],
+  label: string,
+): void {
+  for (const field of fields) {
+    if (!stringValue(value[field])) throw new Error(`${label} omitted ${field}`);
+  }
+}
+
 export function createCatalog(input: {
   providerId: DiscoverableProviderId;
   source: ProviderModelCatalogSource;
