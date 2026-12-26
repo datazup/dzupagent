@@ -97,6 +97,51 @@ describe('default process-group probe over injected answers', () => {
     expect(answers.tableReads()).toBe(1)
   })
 
+  describe('members remembered between the probes of one stop operation', () => {
+    const MEMBER = GROUP + 1
+    /** The leader is an unreaped process; one member ignores SIGTERM. */
+    const table = [row(GROUP, GROUP, 'Z'), row(MEMBER, GROUP, 'S'), row(7, 7, 'R')]
+    const rows = (member: ProcessTableRow | null) => (pid: number) => (pid === GROUP ? row(GROUP, GROUP, 'Z') : member)
+
+    it('answers from the row of a member that the last reading found running, without a new reading', () => {
+      const answers = system(null, table)
+      const memory = { running: [] as number[] }
+      const readProcessRow = vi.fn(rows(row(MEMBER, GROUP, 'S')))
+      expect(probeProcessGroupWith(GROUP, { ...answers, readProcessRow }, memory)).toBe('not_proven_gone')
+      expect(answers.tableReads()).toBe(1)
+      expect(memory.running).toEqual([MEMBER])
+
+      for (let poll = 0; poll < 5; poll += 1) {
+        expect(probeProcessGroupWith(GROUP, { ...answers, readProcessRow }, memory)).toBe('not_proven_gone')
+      }
+      expect(answers.tableReads()).toBe(1)
+      expect(readProcessRow).toHaveBeenCalledWith(MEMBER)
+    })
+
+    it.each([
+      ['is an unreaped process now', row(MEMBER, GROUP, 'Z')],
+      ['cannot be read any more', null],
+      ['is a process of another group now', row(MEMBER, MEMBER, 'S')],
+    ] as const)('reads the table twice again when the remembered member %s', (_label, member) => {
+      const memory = { running: [MEMBER] }
+      const after = system(null, [row(GROUP, GROUP, 'Z'), row(MEMBER, GROUP, 'Z')])
+      expect(probeProcessGroupWith(GROUP, { ...after, readProcessRow: rows(member) }, memory)).toBe('gone')
+      expect(after.tableReads()).toBe(2)
+      expect(memory.running).toEqual([])
+    })
+
+    it('keeps no memory between calls without one, and none of a table that cannot be read', () => {
+      const answers = system(null, table)
+      expect(probeProcessGroupWith(GROUP, answers)).toBe('not_proven_gone')
+      expect(probeProcessGroupWith(GROUP, answers)).toBe('not_proven_gone')
+      expect(answers.tableReads()).toBe(2)
+
+      const memory = { running: [MEMBER] }
+      expect(probeProcessGroupWith(GROUP, system(null, null), memory)).toBe('not_proven_gone')
+      expect(memory.running).toEqual([MEMBER])
+    })
+  })
+
   it('answers not proven gone for an unreaped first thread while other threads run', () => {
     expect(probeProcessGroupWith(GROUP, system(null, [row(GROUP, GROUP, 'Z', 3)]))).toBe('not_proven_gone')
   })
@@ -199,10 +244,13 @@ describe('probe schedule', () => {
     expect(pollDelays(graceMs)).toEqual([1])
   })
 
-  it('the second grace time is the first one, capped', () => {
-    expect(killGraceMs(150)).toBe(150)
+  it('the second grace time is the first one, held between one and two seconds', () => {
+    // A killed process still needs time to end: a short first grace time does not shorten the second.
+    expect(killGraceMs(20)).toBe(1_000)
+    expect(killGraceMs(150)).toBe(1_000)
+    expect(killGraceMs(1_500)).toBe(1_500)
     expect(killGraceMs(5_000)).toBe(2_000)
-    expect(killGraceMs(Number.NaN)).toBe(1)
+    expect(killGraceMs(Number.NaN)).toBe(1_000)
   })
 })
 
@@ -273,7 +321,8 @@ describe('bounded stop operation', () => {
     timers.runAll()
     await expect(stop.finished).resolves.toBe('survived')
     expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
-    expect(timers.delays.reduce((sum, delay) => sum + delay, 0)).toBe(40)
+    // 20 ms of first grace time and the floor of the second one.
+    expect(timers.delays.reduce((sum, delay) => sum + delay, 0)).toBe(20 + killGraceMs(20))
     expect(probe).toHaveBeenCalledTimes(timers.delays.length)
   })
 

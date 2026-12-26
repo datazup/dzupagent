@@ -127,13 +127,14 @@ export async function* runJsonlProcess(
       ownGroup: platform !== 'win32',
     })
     if (stopMode !== 'legacy') {
+      const probeMemory = { running: [] as number[] }
       stop = createProcessGroupStop({
         graceMs,
         setTimer,
         signal: signalTree,
         probe: () => dependencies.probeProcessGroup
           ? dependencies.probeProcessGroup(spawned)
-          : defaultProbeProcessGroup(spawned.pid, platform),
+          : defaultProbeProcessGroup(spawned.pid, platform, probeMemory),
       })
     }
 
@@ -199,6 +200,8 @@ export async function* runJsonlProcess(
 
       let newline = buffer.indexOf(0x0a)
       while (newline >= 0) {
+        // Verified mode: no record follows the start of the stop, so the consumer cannot leave on one.
+        if (stop?.started) break
         const line = buffer.subarray(0, newline)
         buffer = buffer.subarray(newline + 1)
         if (line.byteLength > limits.lineBytes) {
@@ -254,9 +257,8 @@ export async function* runJsonlProcess(
     const exit = stop ? await stop.race(waitForClose(child)) : await waitForClose(child)
     if (stop?.started) {
       // The stop operation ends the run: no wait for the pipes, a responder or the close event.
-      const outcome = await stop.finished
-      for (const stream of [child.stdout, child.stderr, child.stdin]) stream?.destroy()
-      if (outcome === 'survived') throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
+      if ((await stop.finished) === 'survived')
+        throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
     } else stop = undefined // The run ended by itself: a later cancel, time limit or overflow sends nothing.
     closed = true
     if (terminationReason === 'timeout') throw timeoutError(specification)
@@ -296,10 +298,13 @@ export async function* runJsonlProcess(
     if (timeout) clearTimer(timeout)
     if (escalation) clearTimer(escalation)
     specification.signal?.removeEventListener('abort', onAbort)
-    // A stop operation that already started is neither repeated nor interrupted here. Without one, also
-    // when the consumer ended the generator early, the steps are those of legacy mode in both modes, and
-    // no stop operation starts after the run (a late overflow of the error output takes the legacy steps).
-    if (!stop?.started) {
+    if (stop?.started) {
+      // A stop that already started is neither repeated nor interrupted, and nothing is cleaned up before
+      // it has finished, also when the consumer ended the generator meanwhile (no error leaves then).
+      await stop.finished
+      for (const stream of [child?.stdout, child?.stderr, child?.stdin]) stream?.destroy()
+    } else {
+      // Also after an early end by the consumer: the legacy steps in both modes, and no stop after the run.
       stop = undefined
       if (child && !closed && child.exitCode === null) legacyTerminate(terminationReason ?? 'abort')
     }

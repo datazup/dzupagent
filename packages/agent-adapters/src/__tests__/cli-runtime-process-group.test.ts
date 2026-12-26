@@ -19,9 +19,13 @@ import { runJsonlProcess } from '../cli-runtime/run-jsonl-process.js'
 /** Grace time of the real-process cases: long enough for a signalled process to end on a loaded host. */
 const GRACE_MS = 500
 const SIMULATED_GRACE_MS = 20
-/** Upper bound of a stop: two grace times plus slack for a loaded host. */
-const STOP_BOUND_MS = 2 * GRACE_MS + 4_000
-const SIMULATED_BOUND_MS = 2 * SIMULATED_GRACE_MS + 2_000
+/** The second grace time is never shorter than this (`killGraceMs`). */
+const SECOND_GRACE_FLOOR_MS = 1_000
+/** Upper bound of a stop: both grace times plus slack for a loaded host. */
+const STOP_BOUND_MS = GRACE_MS + SECOND_GRACE_FLOOR_MS + 4_000
+const SIMULATED_BOUND_MS = SIMULATED_GRACE_MS + SECOND_GRACE_FLOOR_MS + 4_000
+/** After this, every fixture process ends by itself: nothing stays behind when a test worker is killed. */
+const FIXTURE_LIFETIME_MS = 120_000
 const START_BOUND_MS = 15_000
 const TEST_TIMEOUT_MS = 40_000
 /** Above every operating-system process id limit: a signal to it can only answer "no such process". */
@@ -104,7 +108,7 @@ type ProbeAnswer = 'gone' | 'not_proven_gone'
 // Real processes: a child that exits on SIGTERM and a grandchild that ignores it
 // ---------------------------------------------------------------------------
 
-const GRANDCHILD_SCRIPT = "process.on('SIGTERM',()=>{});setInterval(()=>{},1000);process.send('ready')"
+const GRANDCHILD_SCRIPT = `process.on('SIGTERM',()=>{});setTimeout(()=>process.exit(0),${FIXTURE_LIFETIME_MS});process.send('ready')`
 /**
  * argv[1] is the file that receives the process ids. SIGUSR2 makes the child write more than the
  * output bound, so the test decides when. The grandchild inherits the child's output pipes and stays
@@ -120,7 +124,7 @@ const CHILD_SCRIPT = [
   "process.stdout.write(JSON.stringify({type:'ready'})+'\\n')",
   '})',
   "process.on('SIGUSR2',()=>process.stdout.write('x'.repeat(200000)+'\\n'))",
-  'setInterval(()=>{},1000)',
+  `setTimeout(()=>process.exit(0),${FIXTURE_LIFETIME_MS})`,
 ].join(';')
 
 interface FixturePids {
@@ -285,7 +289,7 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     const processKill = vi.spyOn(process, 'kill')
     const run = startRun({
       command: process.execPath,
-      args: ['-e', "process.stdout.write(JSON.stringify({type:'ready',pid:process.pid})+'\\n');setInterval(()=>{},1000)", FIXTURE_MARKER],
+      args: ['-e', "process.stdout.write(JSON.stringify({type:'ready',pid:process.pid})+'\\n');setTimeout(()=>process.exit(0),120000)", FIXTURE_MARKER],
       signal: controller.signal,
       terminationGraceMs: GRACE_MS,
     }, { probeProcessGroup: probe })
@@ -403,7 +407,7 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
     expect(processKill).not.toHaveBeenCalled()
   }, TEST_TIMEOUT_MS)
 
-  it('an early return after a cancel neither repeats nor interrupts the stop that the cancel started', async () => {
+  it('an early return after a cancel neither repeats nor interrupts the stop that the cancel started, and waits for its end', async () => {
     const child = createFakeChild()
     const signals: NodeJS.Signals[] = []
     const probe = vi.fn((): ProbeAnswer => 'not_proven_gone')
@@ -427,19 +431,81 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
 
     controller.abort() // the consumer holds the record: the stop starts while the generator is suspended
     expect(signals).toEqual(['SIGTERM'])
-    await run.return(undefined)
-    expect(signals).toEqual(['SIGTERM'])
-    await pause(SIMULATED_GRACE_MS * 4)
+    const probesAtReturn = probe.mock.calls.length
+    const ended = await settleWithin(run.return(undefined), SIMULATED_BOUND_MS)
+    if (ended.kind === 'watchdog') releaseFakeChild(child)
 
-    // The stop went on to its bounded end. The pin sent SIGTERM twice here and never SIGKILL.
+    // The return ended only with the stop, at its bounded end, and without an error: nothing is cleaned
+    // up while the group may still run. The pin sent SIGTERM twice here and never SIGKILL.
+    expect(ended).toEqual({ kind: 'value', value: { done: true, value: undefined } })
     expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
-    expect(probe).toHaveBeenCalled()
+    expect(probe.mock.calls.length).toBeGreaterThan(probesAtReturn)
+    expect(child.stderr.destroyed).toBe(true)
+    const probesAtEnd = probe.mock.calls.length
+    await pause(SIMULATED_GRACE_MS * 4)
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
+    expect(probe.mock.calls.length).toBe(probesAtEnd)
     expect(processKill).not.toHaveBeenCalled()
   }, TEST_TIMEOUT_MS)
 
   it.each([
+    ['in the chunk that the consumer is reading', '{"event":"first"}\n{"event":"second"}\n', ''],
+    ['in a chunk that arrives after the cancel', '{"event":"first"}\n', '{"event":"late"}\n'],
+  ] as const)(
+    'yields no record after the stop started: a record %s is dropped and the run ends with the stop',
+    async (_label, before, after) => {
+      const child = createFakeChild()
+      const signals: NodeJS.Signals[] = []
+      // Not proven gone until the test says so: the run cannot end before the late output was read.
+      let answer: ProbeAnswer = 'not_proven_gone'
+      const probe = vi.fn((): ProbeAnswer => answer)
+      const spawn = vi.fn(() => child)
+      const controller = new AbortController()
+      const run = runJsonlProcess({
+        command: 'fake-cli',
+        args: [],
+        signal: controller.signal,
+        terminationGraceMs: 10_000, // far longer than the test: only the probe's answer ends the stop
+      }, {
+        spawn,
+        platform: 'linux',
+        killProcessTree: (_child, signal) => { signals.push(signal) },
+        probeProcessGroup: probe,
+      })
+      const first = run.next()
+      await vi.waitFor(() => { expect(spawn).toHaveBeenCalledOnce() })
+      child.stdout.write(before)
+      await expect(first).resolves.toMatchObject({ done: false, value: { event: 'first' } })
+
+      // A stream consumer that looks at the cancel signal on every record would leave on the next one.
+      let next: Promise<IteratorResult<Record<string, unknown>>>
+      if (after) {
+        // The consumer already waits for the next record when the cancel comes; then the CLI prints one more.
+        next = run.next()
+        await pause(10)
+        controller.abort()
+        child.stdout.write(after)
+      } else {
+        // The consumer holds the first record when the cancel comes; the second one is already read.
+        controller.abort()
+        next = run.next()
+      }
+      const early = await settleWithin(next, 150)
+      answer = 'gone'
+      const settled = early.kind === 'watchdog' ? await settleWithin(next, SIMULATED_BOUND_MS) : early
+      if (settled.kind === 'watchdog') releaseFakeChild(child)
+
+      expect(early.kind, 'nothing may leave the generator while the group is not proven gone').toBe('watchdog')
+      expect(settled).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
+      expect(signals).toEqual(['SIGTERM'])
+      expect(processKill).not.toHaveBeenCalled()
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it.each([
     ['not_proven_gone', 'process_group_survived', ['SIGTERM', 'SIGKILL']],
-    ['gone', 'malformed_stream', ['SIGTERM']],
+    ['gone', 'stream_error', ['SIGTERM']],
   ] as const)(
     'a stream error after the stop started does not end the run before the stop (probe answers %s)',
     async (answer, classification, expectedSignals) => {
@@ -452,14 +518,13 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
         args: [],
         signal: controller.signal,
         terminationGraceMs: SIMULATED_GRACE_MS,
-        malformedLinePolicy: 'error',
       }, {
         spawn,
         platform: 'linux',
         killProcessTree: (_child, signal) => {
           signals.push(signal)
-          // A CLI that prints a line that is no record while it shuts down.
-          if (signal === 'SIGTERM') child.stdout.write('shutting down\n')
+          // The output pipe fails while the CLI shuts down.
+          if (signal === 'SIGTERM') child.stdout.destroy(new Error('output pipe failed'))
         },
         probeProcessGroup: (): ProbeAnswer => answer,
       }))
@@ -474,10 +539,46 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
         error: { code: 'ADAPTER_EXECUTION_FAILED', context: { classification } },
       })
       expect(signals).toEqual(expectedSignals)
+      expect(child.stderr.destroyed, 'the error output is closed on this path too').toBe(true)
       expect(processKill).not.toHaveBeenCalled()
     },
     TEST_TIMEOUT_MS,
   )
+
+  it('does not read output that follows the start of the stop: a line that is no record keeps the cancel error', async () => {
+    const child = createFakeChild()
+    const signals: NodeJS.Signals[] = []
+    let answer: ProbeAnswer = 'not_proven_gone'
+    const spawn = vi.fn(() => child)
+    const controller = new AbortController()
+    const run = collect(runJsonlProcess({
+      command: 'fake-cli',
+      args: [],
+      signal: controller.signal,
+      terminationGraceMs: 10_000, // far longer than the test: only the probe's answer ends the stop
+      malformedLinePolicy: 'error',
+    }, {
+      spawn,
+      platform: 'linux',
+      killProcessTree: (_child, signal) => {
+        signals.push(signal)
+        // A CLI that prints a line that is no record while it shuts down.
+        if (signal === 'SIGTERM') child.stdout.write('shutting down\n')
+      },
+      probeProcessGroup: (): ProbeAnswer => answer,
+    }))
+    await vi.waitFor(() => { expect(spawn).toHaveBeenCalledOnce() })
+    controller.abort()
+    const early = await settleWithin(run, 150) // the line was read by now; at the pin it ended the run
+    answer = 'gone'
+    const settled = early.kind === 'watchdog' ? await settleWithin(run, SIMULATED_BOUND_MS) : early
+    if (settled.kind === 'watchdog') releaseFakeChild(child)
+
+    expect(early.kind, 'the run must not end before the stop').toBe('watchdog')
+    expect(settled).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
+    expect(signals).toEqual(['SIGTERM'])
+    expect(processKill).not.toHaveBeenCalled()
+  }, TEST_TIMEOUT_MS)
 
   it('ends within the bound when an input responder never settles', async () => {
     const child = createFakeChild()
@@ -547,7 +648,7 @@ describe('stop of a run, behaviour that stays as it is', () => {
 
   it('sends no signal and no probe for a cancel, a time limit or an overflow after a text-mode run ended by itself', async () => {
     // The time limit ends only after the simulated run has ended by itself.
-    const LATE_LIMIT_MS = 400
+    const LATE_LIMIT_MS = 1_000
     const child = createFakeChild()
     const signals: NodeJS.Signals[] = []
     const probe = vi.fn((): ProbeAnswer => 'not_proven_gone')

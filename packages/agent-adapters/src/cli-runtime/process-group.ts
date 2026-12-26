@@ -74,19 +74,33 @@ function isZombie(row: ProcessTableRow): boolean {
  * The table is read twice before "only zombies" counts: a reading lists the
  * processes first and reads them one by one, so a member that started while
  * it ran is missing from it and is listed by the next one.
+ *
+ * A reading of the whole table blocks the caller, so `memory` keeps the
+ * members that the last reading found running: while one of them still runs,
+ * the next probe of the same stop operation answers from that one row. It
+ * only ever shortens the way to `not_proven_gone`.
  */
-export function probeProcessGroupWith(processGroup: number, system: ProcessGroupProbeSystem): CliProcessGroupState {
+export function probeProcessGroupWith(
+  processGroup: number,
+  system: ProcessGroupProbeSystem,
+  memory: { running: number[] } = { running: [] },
+): CliProcessGroupState {
   const error = system.signalGroupZero(processGroup)
   if (error === 'ESRCH') return 'gone'
   if (error !== null) return 'not_proven_gone'
   if (system.platform !== 'linux') return 'not_proven_gone'
-  // A group leader that still runs settles it without a reading of the whole table.
-  const leader = system.readProcessRow?.(processGroup)
-  if (leader && leader.processGroup === processGroup && !isZombie(leader)) return 'not_proven_gone'
+  // A member that still runs settles it without a reading of the whole table: the group leader, or a
+  // member that the last reading found running. A row of another group is a reused process id.
+  const runs = (pid: number): boolean => {
+    const member = system.readProcessRow?.(pid)
+    return member != null && member.processGroup === processGroup && !isZombie(member)
+  }
+  if (runs(processGroup) || memory.running.some(runs)) return 'not_proven_gone'
   const onlyZombies = (): boolean => {
     const table = system.readProcessTable()
     if (table === null) return false
     const members = table.filter((row) => row.processGroup === processGroup)
+    memory.running = members.filter((row) => !isZombie(row)).map((row) => row.pid)
     // The group exists but no member is visible: nothing is proven.
     return members.length > 0 && members.every(isZombie)
   }
@@ -141,8 +155,15 @@ function readLinuxProcessTable(): readonly ProcessTableRow[] | null {
   return rows
 }
 
-/** The default probe of verified native mode. `pid` is the process group id of the child. */
-export function defaultProbeProcessGroup(pid: number | undefined, platform: NodeJS.Platform): CliProcessGroupState {
+/**
+ * The default probe of verified native mode. `pid` is the process group id of the child; `memory`
+ * belongs to one stop operation (see `probeProcessGroupWith`).
+ */
+export function defaultProbeProcessGroup(
+  pid: number | undefined,
+  platform: NodeJS.Platform,
+  memory?: { running: number[] },
+): CliProcessGroupState {
   if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 1) return 'not_proven_gone'
   return probeProcessGroupWith(pid, {
     platform,
@@ -156,7 +177,7 @@ export function defaultProbeProcessGroup(pid: number | undefined, platform: Node
     },
     readProcessTable: readLinuxProcessTable,
     readProcessRow: readLinuxProcessRow,
-  })
+  }, memory)
 }
 
 // ---------------------------------------------------------------------------
@@ -167,6 +188,8 @@ const FIRST_POLL_MS = 5
 const MAX_POLL_MS = 250
 /** SIGKILL cannot be handled, so the second grace time needs no more than this. */
 const MAX_KILL_GRACE_MS = 2_000
+/** The operating system still needs time to end a killed process, more of it on a busy host. */
+const MIN_KILL_GRACE_MS = 1_000
 
 /**
  * Delays between the probes of one grace time. They start short, so that a
@@ -187,8 +210,10 @@ export function pollDelays(graceMs: number): number[] {
   return delays
 }
 
+/** The second grace time: the first one, held between the two bounds above. */
 export function killGraceMs(graceMs: number): number {
-  return Math.min(Number.isFinite(graceMs) && graceMs >= 1 ? graceMs : 1, MAX_KILL_GRACE_MS)
+  const grace = Number.isFinite(graceMs) && graceMs >= 1 ? graceMs : 1
+  return Math.min(Math.max(grace, MIN_KILL_GRACE_MS), MAX_KILL_GRACE_MS)
 }
 
 export type ProcessGroupStopOutcome = 'gone' | 'survived'
