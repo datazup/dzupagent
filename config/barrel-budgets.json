@@ -1517,12 +1517,12 @@
           "rationale": "2026-08-30 workspace closure: bind the current pure re-export barrel at exactly 984 lines with zero slack. The 500-line shrink target remains unchanged, and any later byte or line growth fails closed. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 1003 LOC (was 984; reviewBy 2026-09-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
         },
         "src/model-discovery.ts": {
-          "maxLines": 728,
+          "maxLines": 726,
           "shrinkTarget": 500,
-          "sourceSha256": "0f16839400d213fa189a8ae86ade92fb4d8f5e36b4e56f8512cbf3d0deb29e37",
-          "sourceCommit": "6fb608bdde5be4e57b3e963cdb57af2e0bced3dd",
+          "sourceSha256": "aa06ad395fe9e110150f7b5d2a2585442a8d2bcca921ec389cced61990d92f60",
+          "sourceCommit": "26318d4e33eb52c71153ffd95f9d99087e985f11",
           "reviewBy": "2026-12-31",
-          "rationale": "Re-pin DOWN 1349->727 (2026-08-30): split into four leaf collaborators - model-discovery-types.ts (declaration-only contracts, re-exported wholesale so the public surface is unchanged), model-discovery-values.ts (shape checks and coercions over untrusted provider output), model-catalog-builders.ts (assembly of observations into a validated catalog snapshot), and model-provider-apis.ts (the provider list-models endpoints). This module now owns only how each provider is interrogated. Still above the 500 ceiling; shrinkTarget unchanged. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 728 LOC (was 727; reviewBy 2026-11-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4)."
+          "rationale": "Re-pin DOWN 1349->727 (2026-08-30): split into four leaf collaborators - model-discovery-types.ts (declaration-only contracts, re-exported wholesale so the public surface is unchanged), model-discovery-values.ts (shape checks and coercions over untrusted provider output), model-catalog-builders.ts (assembly of observations into a validated catalog snapshot), and model-provider-apis.ts (the provider list-models endpoints). This module now owns only how each provider is interrogated. Still above the 500 ceiling; shrinkTarget unchanged. 2026-10-16 RF-03 (DZUPAGENT-ARCH-H-09) re-pin at the measured 728 LOC (was 727; reviewBy 2026-11-30 -> 2026-12-16) after the audit-impl branch edits, signed in acceptedGrowth; operator-authorized 2026-10-16 (AMENDMENT-2 s.4). 2026-12-25 re-pin DOWN 728->726: ACP models are read from configOptions; that code sits in model-catalog-builders.ts (ACP-MODEL-DISCOVERY-REPAIR-USER1-20261225-R1)."
         },
         "src/registry/deterministic-candidate-selector.ts": {
           "maxLines": 876,

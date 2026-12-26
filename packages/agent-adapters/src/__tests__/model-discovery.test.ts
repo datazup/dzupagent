@@ -13,6 +13,7 @@ import {
 } from "../model-discovery.js";
 import {
   GEMINI_0_35_3_ACP_MODEL_RECORDING,
+  OPENCODE_1_19_6_ACP_MODEL_RECORDING,
   QWEN_0_21_9_ACP_MODEL_RECORDING,
 } from "./fixtures/model-discovery-acp-recordings.js";
 
@@ -536,6 +537,187 @@ describe("provider model discovery", () => {
         }),
       ),
     ).toThrow(/conflicting duplicate model IDs/u);
+  });
+
+  describe("ACP models in configOptions", () => {
+    const answer = (result: Record<string, unknown>) =>
+      JSON.stringify({ jsonrpc: "2.0", id: 2, result });
+    const ids = (result: Record<string, unknown>) =>
+      parseAcpModelCatalogObservation("qwen", answer(result)).map(
+        (model) => model.id,
+      );
+    const select = (
+      value: string,
+      overrides: Record<string, unknown> = {},
+    ) => ({
+      id: "model",
+      name: "Model",
+      category: "model",
+      type: "select",
+      currentValue: value,
+      options: [{ value, name: value }],
+      ...overrides,
+    });
+    const legacy = {
+      currentModelId: "old-model",
+      availableModels: [{ modelId: "old-model", name: "Old" }],
+    };
+
+    it("reads the recorded OpenCode 1.19.6 answer", () => {
+      // The parser is typed for Gemini and Qwen; the wire format is the same.
+      expect(
+        parseAcpModelCatalogObservation(
+          "qwen",
+          OPENCODE_1_19_6_ACP_MODEL_RECORDING,
+        ).map(({ id, displayName, isDefault }) => ({
+          id,
+          displayName,
+          isDefault,
+        })),
+      ).toEqual([
+        {
+          id: "opencode/big-pickle",
+          displayName: "OpenCode/Big Pickle",
+          isDefault: undefined,
+        },
+        {
+          id: "opencode/deepseek-v4.1-flash-free",
+          displayName: "OpenCode/DeepSeek V4.1 Flash 1214 Free",
+          isDefault: undefined,
+        },
+        {
+          id: "opencode/flint-v1.1-free",
+          displayName: "OpenCode/Flint 1.1 Free",
+          isDefault: undefined,
+        },
+      ]);
+    });
+
+    it("reads grouped options in order and keeps observed limits", () => {
+      const models = parseAcpModelCatalogObservation(
+        "gemini",
+        answer({
+          configOptions: [
+            select("a-1", {
+              options: [
+                {
+                  group: "a",
+                  name: "A",
+                  options: [
+                    { value: "a-1", name: "A1", _meta: { contextLimit: 1000 } },
+                    { value: "a-2", name: "A2" },
+                  ],
+                },
+                { group: "b", name: "B", options: [{ value: "b-1", name: "B1" }] },
+              ],
+            }),
+          ],
+        }),
+      );
+      expect(models.map((model) => model.id)).toEqual(["a-1", "a-2", "b-1"]);
+      expect(models[0]?.maxInputTokens).toBe(1000);
+    });
+
+    it("prefers configOptions and falls back to the removed models field", () => {
+      expect(ids({ configOptions: [select("new-model")], models: legacy })).toEqual(
+        ["new-model"],
+      );
+      const mode = select("build", { id: "mode", category: "mode" });
+      expect(ids({ configOptions: [mode], models: legacy })).toEqual(["old-model"]);
+      expect(ids({ configOptions: null, models: legacy })).toEqual(["old-model"]);
+    });
+
+    it("uses the first option of category model, then the ID model", () => {
+      const byId = select("by-id", { category: undefined });
+      expect(
+        ids({
+          configOptions: [
+            byId,
+            select("first", { id: "primary" }),
+            select("second", { id: "secondary" }),
+          ],
+        }),
+      ).toEqual(["first"]);
+      expect(ids({ configOptions: [byId] })).toEqual(["by-id"]);
+      expect(() =>
+        ids({ configOptions: [{ ...byId, type: "boolean", currentValue: true }] }),
+      ).toThrow(/model option is not a select/u);
+    });
+
+    it("rejects missing, empty and malformed model options", () => {
+      expect(() => ids({ sessionId: "s" })).toThrow(
+        /did not contain a model catalog/u,
+      );
+      expect(() => ids({ configOptions: {} })).toThrow(/must be an array/u);
+      expect(() =>
+        ids({ configOptions: [select("m", { options: undefined })], models: legacy }),
+      ).toThrow(/omitted options/u);
+      expect(() =>
+        ids({ configOptions: [select("m", { options: [{ group: "g", name: "G" }] })] }),
+      ).toThrow(/group at index 0 omitted options/u);
+      expect(() =>
+        ids({ configOptions: [select("m", { options: [{ name: "No value" }] })] }),
+      ).toThrow(/modelId/u);
+      expect(() => ids({ configOptions: [select("m", { options: [] })] })).toThrow();
+    });
+
+    it.each([
+      ["no id", { id: undefined }, /omitted id/u],
+      ["no name", { name: undefined }, /omitted name/u],
+      ["no type", { type: undefined }, /is not a select/u],
+      ["another type", { type: "boolean" }, /is not a select/u],
+      ["no current value", { currentValue: undefined }, /currentModelId/u],
+      [
+        "groups mixed with single options",
+        {
+          options: [
+            { value: "m", name: "M" },
+            { group: "g", name: "G", options: [{ value: "n", name: "N" }] },
+          ],
+        },
+        /mixes groups and single options/u,
+      ],
+      [
+        "a group without a text ID",
+        { options: [{ group: 1, name: "G", options: [{ value: "m", name: "M" }] }] },
+        /group at index 0 omitted group/u,
+      ],
+      [
+        "a group without a name",
+        { options: [{ group: "g", options: [{ value: "m", name: "M" }] }] },
+        /group at index 0 omitted name/u,
+      ],
+      [
+        "one option without a name",
+        { options: [{ value: "m", name: "M" }, { value: "n" }] },
+        /name/u,
+      ],
+    ])(
+      "rejects a model option with %s although it holds a model and the old field exists",
+      (_case, overrides, message) => {
+        expect(() =>
+          ids({ configOptions: [select("m", overrides)], models: legacy }),
+        ).toThrow(message);
+      },
+    );
+
+    it("tells a missing sign-in from another refusal without agent text", () => {
+      const refuse = (code: number) => () =>
+        parseAcpModelCatalogObservation(
+          "gemini",
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            error: { code, message: "agent text" },
+          }),
+        );
+      expect(refuse(-32000)).toThrow(
+        /^Gemini ACP catalog observation requires sign-in$/u,
+      );
+      expect(refuse(-32603)).toThrow(
+        /^Gemini ACP catalog observation reported an error$/u,
+      );
+    });
   });
 
   it("fails closed when Gemini and Qwen have no injected catalog observation", async () => {
