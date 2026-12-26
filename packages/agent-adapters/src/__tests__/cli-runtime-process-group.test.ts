@@ -256,6 +256,7 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
   it('native spawn with only a probe injected: the injected probe replaces the default probe and the default signal reaches the real group', async () => {
     const controller = new AbortController()
     let realPid: number | undefined
+    let startedPid: number | undefined
     const probe = vi.fn((child: ChildProcess): ProbeAnswer => {
       realPid = child.pid
       try {
@@ -267,19 +268,22 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     })
     const run = runJsonlProcess({
       command: process.execPath,
-      args: ['-e', "process.stdout.write(JSON.stringify({type:'ready'})+'\\n');setInterval(()=>{},1000)"],
+      args: ['-e', "process.stdout.write(JSON.stringify({type:'ready',pid:process.pid})+'\\n');setInterval(()=>{},1000)", FIXTURE_MARKER],
       signal: controller.signal,
       terminationGraceMs: GRACE_MS,
     }, { probeProcessGroup: probe })
     const first = await settleWithin(run.next(), START_BOUND_MS)
     expect(first).toMatchObject({ kind: 'value', value: { done: false, value: { type: 'ready' } } })
+    if (first.kind === 'value' && !first.value.done) startedPid = Number(first.value.value['pid'])
+    // Stopped in cleanup also when the test fails: afterEach ends every recorded fixture process.
+    if (startedPid) started.push({ child: startedPid, grandchild: startedPid })
 
     controller.abort()
     const rest = await settleWithin(run.next(), STOP_BOUND_MS)
 
     expect(rest).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
     expect(probe).toHaveBeenCalled()
-    expect(realPid).toBeTypeOf('number')
+    expect(realPid).toBe(startedPid)
     // The child has no SIGTERM handler: only the default group signal can have ended it.
     expect(processState(realPid ?? FAKE_PID)).toBe('gone')
   }, TEST_TIMEOUT_MS)
@@ -585,6 +589,42 @@ describe('stop of a run, behaviour that stays as it is', () => {
   })
 
   describe('the consumer ends the generator early', () => {
+    it('a late overflow of the error output after an early return starts no stop operation', async () => {
+      const child = createFakeChild()
+      const signals: NodeJS.Signals[] = []
+      const probe = vi.fn((): ProbeAnswer => 'gone')
+      const processKill = vi.spyOn(process, 'kill').mockImplementation(() => true)
+      try {
+        const run = runJsonlProcess({
+          command: 'fake-cli',
+          args: [],
+          terminationGraceMs: SIMULATED_GRACE_MS,
+          limits: { stderrBytes: 16 },
+        }, {
+          spawn: () => child,
+          platform: 'linux',
+          killProcessTree: (_child, signal) => { signals.push(signal) },
+          probeProcessGroup: probe,
+        })
+        const first = run.next()
+        child.stdout.write('{"event":"first"}\n')
+        await expect(first).resolves.toMatchObject({ done: false, value: { event: 'first' } })
+        await run.return(undefined)
+        expect(signals).toEqual(['SIGTERM'])
+
+        child.stderr.write('x'.repeat(64))
+        await vi.waitFor(() => { expect(signals).toEqual(['SIGTERM', 'SIGTERM']) })
+        await pause(SIMULATED_GRACE_MS * 4)
+
+        // The steps of the pin: SIGTERM again for the overflow, and the SIGKILL of the one timer.
+        expect(signals).toEqual(['SIGTERM', 'SIGTERM', 'SIGKILL'])
+        expect(probe).not.toHaveBeenCalled()
+        expect(processKill).not.toHaveBeenCalled()
+      } finally {
+        processKill.mockRestore()
+      }
+    })
+
     it.each([
       ['with only the signal function injected', false],
       ['with probe and signal function injected', true],

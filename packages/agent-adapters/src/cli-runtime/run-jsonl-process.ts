@@ -294,8 +294,12 @@ export async function* runJsonlProcess(
     if (escalation) clearTimer(escalation)
     specification.signal?.removeEventListener('abort', onAbort)
     // A stop operation that already started is neither repeated nor interrupted here. Without one, also
-    // when the consumer ended the generator early, the steps are those of legacy mode in both modes.
-    if (child && !closed && child.exitCode === null && !stop?.started) legacyTerminate(terminationReason ?? 'abort')
+    // when the consumer ended the generator early, the steps are those of legacy mode in both modes, and
+    // no stop operation starts after the run (a late overflow of the error output takes the legacy steps).
+    if (!stop?.started) {
+      stop = undefined
+      if (child && !closed && child.exitCode === null) legacyTerminate(terminationReason ?? 'abort')
+    }
     await cleanupHomeProjection(specification.homeProjection, dependencies)
   }
 }
