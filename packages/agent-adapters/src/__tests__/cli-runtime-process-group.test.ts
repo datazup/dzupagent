@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { ChildProcess } from 'node:child_process'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { runJsonlProcess } from '../cli-runtime/run-jsonl-process.js'
 
@@ -290,7 +290,7 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
 // ---------------------------------------------------------------------------
 
 describe('stop of a cancelled run, simulated child with an injected probe and signal function', () => {
-  let processKill: ReturnType<typeof vi.spyOn>
+  let processKill: MockInstance<typeof process.kill>
 
   beforeEach(() => {
     // A default signal or probe would call process.kill: record it and keep it from the operating system.
@@ -497,7 +497,7 @@ describe('stop of a run, behaviour that stays as it is', () => {
   })
 
   describe('legacy mode', () => {
-    let processKill: ReturnType<typeof vi.spyOn>
+    let processKill: MockInstance<typeof process.kill>
 
     beforeEach(() => {
       processKill = vi.spyOn(process, 'kill').mockImplementation(() => true)
