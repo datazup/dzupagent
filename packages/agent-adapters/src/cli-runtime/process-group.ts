@@ -56,6 +56,13 @@ export interface ProcessGroupProbeSystem {
   signalGroupZero(processGroup: number): string | null
   /** Every readable row of the process table, or `null` when the table cannot be read. */
   readProcessTable(): readonly ProcessTableRow[] | null
+  /** The row of one process, or `null` when it cannot be read. Optional: it only saves table reads. */
+  readProcessRow?(pid: number): ProcessTableRow | null
+}
+
+/** An exited process that was not reaped yet. With more than one thread, other threads of it still run. */
+function isZombie(row: ProcessTableRow): boolean {
+  return (row.state === 'Z' || row.state === 'X') && row.threads <= 1
 }
 
 /**
@@ -63,21 +70,27 @@ export interface ProcessGroupProbeSystem {
  * (zombie) process, which can neither run nor write. Everything else, also
  * every error and every platform without a readable process table, is
  * `not_proven_gone`.
+ *
+ * The table is read twice before "only zombies" counts: a reading lists the
+ * processes first and reads them one by one, so a member that started while
+ * it ran is missing from it and is listed by the next one.
  */
 export function probeProcessGroupWith(processGroup: number, system: ProcessGroupProbeSystem): CliProcessGroupState {
   const error = system.signalGroupZero(processGroup)
   if (error === 'ESRCH') return 'gone'
   if (error !== null) return 'not_proven_gone'
   if (system.platform !== 'linux') return 'not_proven_gone'
-  const table = system.readProcessTable()
-  if (table === null) return 'not_proven_gone'
-  const members = table.filter((row) => row.processGroup === processGroup)
-  // The group exists but no member is visible: nothing is proven.
-  if (members.length === 0) return 'not_proven_gone'
-  // A zombie row with more than one thread is a process whose first thread ended while others run.
-  return members.every((row) => (row.state === 'Z' || row.state === 'X') && row.threads <= 1)
-    ? 'gone'
-    : 'not_proven_gone'
+  // A group leader that still runs settles it without a reading of the whole table.
+  const leader = system.readProcessRow?.(processGroup)
+  if (leader && leader.processGroup === processGroup && !isZombie(leader)) return 'not_proven_gone'
+  const onlyZombies = (): boolean => {
+    const table = system.readProcessTable()
+    if (table === null) return false
+    const members = table.filter((row) => row.processGroup === processGroup)
+    // The group exists but no member is visible: nothing is proven.
+    return members.length > 0 && members.every(isZombie)
+  }
+  return onlyZombies() && onlyZombies() ? 'gone' : 'not_proven_gone'
 }
 
 /** Parses one `/proc/<pid>/stat` line. The command name may contain spaces and parentheses. */
@@ -93,6 +106,14 @@ export function parseProcessStat(text: string): ProcessTableRow | null {
   const threads = Number(fields[17])
   if (!state || !Number.isInteger(pid) || !Number.isInteger(processGroup) || !Number.isInteger(threads)) return null
   return { pid, processGroup, state, threads }
+}
+
+function readLinuxProcessRow(pid: number): ProcessTableRow | null {
+  try {
+    return parseProcessStat(readFileSync(`/proc/${pid}/stat`, 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 function readLinuxProcessTable(): readonly ProcessTableRow[] | null {
@@ -134,6 +155,7 @@ export function defaultProbeProcessGroup(pid: number | undefined, platform: Node
       }
     },
     readProcessTable: readLinuxProcessTable,
+    readProcessRow: readLinuxProcessRow,
   })
 }
 

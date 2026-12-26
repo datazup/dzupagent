@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -16,7 +16,8 @@ import { runJsonlProcess } from '../cli-runtime/run-jsonl-process.js'
  * default signal reaches the operating system.
  */
 
-const GRACE_MS = 150
+/** Grace time of the real-process cases: long enough for a signalled process to end on a loaded host. */
+const GRACE_MS = 500
 const SIMULATED_GRACE_MS = 20
 /** Upper bound of a stop: two grace times plus slack for a loaded host. */
 const STOP_BOUND_MS = 2 * GRACE_MS + 4_000
@@ -25,7 +26,8 @@ const START_BOUND_MS = 15_000
 const TEST_TIMEOUT_MS = 40_000
 /** Above every operating-system process id limit: a signal to it can only answer "no such process". */
 const FAKE_PID = 2_000_000_000
-const FIXTURE_MARKER = 'dza-process-group-stop-fixture'
+/** In the command line of every process these tests start; the worker's id keeps parallel test runs apart. */
+const FIXTURE_MARKER = `dza-process-group-stop-fixture-${process.pid}`
 
 type Settled<T> =
   | { readonly kind: 'value'; readonly value: T }
@@ -104,8 +106,9 @@ type ProbeAnswer = 'gone' | 'not_proven_gone'
 
 const GRANDCHILD_SCRIPT = "process.on('SIGTERM',()=>{});setInterval(()=>{},1000);process.send('ready')"
 /**
- * argv[1] is the file that receives the process ids, argv[2] the mode.
- * The grandchild inherits the child's output pipes and stays in its process group.
+ * argv[1] is the file that receives the process ids. SIGUSR2 makes the child write more than the
+ * output bound, so the test decides when. The grandchild inherits the child's output pipes and stays
+ * in its process group.
  */
 const CHILD_SCRIPT = [
   "const {spawn}=require('node:child_process')",
@@ -115,8 +118,8 @@ const CHILD_SCRIPT = [
   "gc.on('message',()=>{",
   "fs.writeFileSync(process.argv[1],JSON.stringify({child:process.pid,grandchild:gc.pid}))",
   "process.stdout.write(JSON.stringify({type:'ready'})+'\\n')",
-  "if(process.argv[2]==='flood')setTimeout(()=>process.stdout.write('x'.repeat(200000)+'\\n'),50)",
   '})',
+  "process.on('SIGUSR2',()=>process.stdout.write('x'.repeat(200000)+'\\n'))",
   'setInterval(()=>{},1000)',
 ].join(';')
 
@@ -148,20 +151,36 @@ function isFixtureProcess(pid: number): boolean {
   }
 }
 
+/** Ends every process these tests started and that still runs, whether or not a test recorded it. */
+function killFixtureProcesses(): void {
+  for (const entry of readdirSync('/proc')) {
+    if (!/^\d+$/.test(entry)) continue
+    const pid = Number(entry)
+    if (pid === process.pid || !isFixtureProcess(pid)) continue
+    try { process.kill(pid, 'SIGKILL') } catch { /* already gone */ }
+  }
+}
+
 const linuxOnly = process.platform === 'linux'
 
 describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only: the cases read the process table)', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'process-group-stop-'))
-  const started: FixturePids[] = []
+  const runs: AsyncGenerator<Record<string, unknown>>[] = []
   let sequence = 0
 
+  /** Starts a run that cleanup ends, also when the test fails before its first assertion. */
+  function startRun(...parameters: Parameters<typeof runJsonlProcess>): AsyncGenerator<Record<string, unknown>> {
+    const run = runJsonlProcess(...parameters)
+    runs.push(run)
+    return run
+  }
+
   afterEach(() => {
-    // Stop what a test started, also when the test failed.
-    for (const pids of started.splice(0)) {
-      if (isFixtureProcess(pids.grandchild)) {
-        try { process.kill(pids.grandchild, 'SIGKILL') } catch { /* already gone */ }
-      }
-    }
+    // Stop what a test started, also when the test failed: first the processes, found by their
+    // command line, then the runs (a run that still waits ends once its processes are gone).
+    vi.restoreAllMocks()
+    killFixtureProcesses()
+    for (const run of runs.splice(0)) void run.return(undefined).catch(() => undefined)
   })
   afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -170,10 +189,8 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     return join(scratch, `pids-${sequence}.json`)
   }
 
-  function recordPids(pidFile: string): FixturePids {
-    const pids = JSON.parse(readFileSync(pidFile, 'utf8')) as FixturePids
-    started.push(pids)
-    return pids
+  function readPids(pidFile: string): FixturePids {
+    return JSON.parse(readFileSync(pidFile, 'utf8')) as FixturePids
   }
 
   /** Ends a run that the pin leaves hanging: without its grandchild the output pipe closes. */
@@ -187,15 +204,15 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
   it('cancel: the run ends within the bound with AGENT_ABORTED and the grandchild no longer runs', async () => {
     const pidFile = nextPidFile()
     const controller = new AbortController()
-    const run = runJsonlProcess({
+    const run = startRun({
       command: process.execPath,
-      args: ['-e', CHILD_SCRIPT, pidFile, 'idle'],
+      args: ['-e', CHILD_SCRIPT, pidFile],
       signal: controller.signal,
       terminationGraceMs: GRACE_MS,
     })
     const first = await settleWithin(run.next(), START_BOUND_MS)
     expect(first).toMatchObject({ kind: 'value', value: { done: false, value: { type: 'ready' } } })
-    const pids = recordPids(pidFile)
+    const pids = readPids(pidFile)
 
     controller.abort()
     const pending = run.next()
@@ -209,16 +226,17 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
 
   it('time limit: the run ends within the bound with ADAPTER_TIMEOUT and the grandchild no longer runs', async () => {
     const pidFile = nextPidFile()
-    const timeoutMs = 3_000
-    const run = runJsonlProcess({
+    // Long enough for two Node processes to start on a loaded host before the limit ends the run.
+    const timeoutMs = 6_000
+    const run = startRun({
       command: process.execPath,
-      args: ['-e', CHILD_SCRIPT, pidFile, 'idle'],
+      args: ['-e', CHILD_SCRIPT, pidFile],
       timeoutMs,
       terminationGraceMs: GRACE_MS,
     })
     const first = await settleWithin(run.next(), START_BOUND_MS)
     expect(first).toMatchObject({ kind: 'value', value: { done: false, value: { type: 'ready' } } })
-    const pids = recordPids(pidFile)
+    const pids = readPids(pidFile)
 
     const pending = run.next()
     const rest = await settleWithin(pending, timeoutMs + STOP_BOUND_MS)
@@ -231,16 +249,18 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
 
   it('output overflow: the run ends within the bound with the overflow error and the grandchild no longer runs', async () => {
     const pidFile = nextPidFile()
-    const run = runJsonlProcess({
+    const run = startRun({
       command: process.execPath,
-      args: ['-e', CHILD_SCRIPT, pidFile, 'flood'],
+      args: ['-e', CHILD_SCRIPT, pidFile],
       terminationGraceMs: GRACE_MS,
       limits: { stdoutBytes: 4_096 },
     })
     const first = await settleWithin(run.next(), START_BOUND_MS)
     expect(first).toMatchObject({ kind: 'value', value: { done: false, value: { type: 'ready' } } })
-    const pids = recordPids(pidFile)
+    const pids = readPids(pidFile)
 
+    // Only after the first record was taken: the child now writes more than the bound.
+    process.kill(pids.child, 'SIGUSR2')
     const pending = run.next()
     const rest = await settleWithin(pending, STOP_BOUND_MS)
     if (rest.kind === 'watchdog') await endHungRun(pids, pending)
@@ -259,14 +279,11 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     let startedPid: number | undefined
     const probe = vi.fn((child: ChildProcess): ProbeAnswer => {
       realPid = child.pid
-      try {
-        process.kill(child.pid ?? FAKE_PID, 0)
-        return 'not_proven_gone'
-      } catch {
-        return 'gone'
-      }
+      return noLongerRuns(child.pid ?? FAKE_PID) ? 'gone' : 'not_proven_gone'
     })
-    const run = runJsonlProcess({
+    // Records every signal and lets it through to the operating system.
+    const processKill = vi.spyOn(process, 'kill')
+    const run = startRun({
       command: process.execPath,
       args: ['-e', "process.stdout.write(JSON.stringify({type:'ready',pid:process.pid})+'\\n');setInterval(()=>{},1000)", FIXTURE_MARKER],
       signal: controller.signal,
@@ -275,17 +292,19 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     const first = await settleWithin(run.next(), START_BOUND_MS)
     expect(first).toMatchObject({ kind: 'value', value: { done: false, value: { type: 'ready' } } })
     if (first.kind === 'value' && !first.value.done) startedPid = Number(first.value.value['pid'])
-    // Stopped in cleanup also when the test fails: afterEach ends every recorded fixture process.
-    if (startedPid) started.push({ child: startedPid, grandchild: startedPid })
 
     controller.abort()
     const rest = await settleWithin(run.next(), STOP_BOUND_MS)
+    const signals = processKill.mock.calls.map(([pid, signal]) => [pid, signal])
+    processKill.mockRestore()
 
     expect(rest).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
     expect(probe).toHaveBeenCalled()
     expect(realPid).toBe(startedPid)
-    // The child has no SIGTERM handler: only the default group signal can have ended it.
-    expect(processState(realPid ?? FAKE_PID)).toBe('gone')
+    // The default signal went to the group of the real child, and the default probe (signal 0) never ran.
+    expect(signals).toContainEqual([-(startedPid ?? 0), 'SIGTERM'])
+    expect(signals.filter(([, signal]) => signal === 0)).toEqual([])
+    expect(noLongerRuns(realPid ?? FAKE_PID)).toBe(true)
   }, TEST_TIMEOUT_MS)
 })
 
@@ -418,6 +437,48 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
     expect(processKill).not.toHaveBeenCalled()
   }, TEST_TIMEOUT_MS)
 
+  it.each([
+    ['not_proven_gone', 'process_group_survived', ['SIGTERM', 'SIGKILL']],
+    ['gone', 'malformed_stream', ['SIGTERM']],
+  ] as const)(
+    'a stream error after the stop started does not end the run before the stop (probe answers %s)',
+    async (answer, classification, expectedSignals) => {
+      const child = createFakeChild()
+      const signals: NodeJS.Signals[] = []
+      const spawn = vi.fn(() => child)
+      const controller = new AbortController()
+      const run = collect(runJsonlProcess({
+        command: 'fake-cli',
+        args: [],
+        signal: controller.signal,
+        terminationGraceMs: SIMULATED_GRACE_MS,
+        malformedLinePolicy: 'error',
+      }, {
+        spawn,
+        platform: 'linux',
+        killProcessTree: (_child, signal) => {
+          signals.push(signal)
+          // A CLI that prints a line that is no record while it shuts down.
+          if (signal === 'SIGTERM') child.stdout.write('shutting down\n')
+        },
+        probeProcessGroup: (): ProbeAnswer => answer,
+      }))
+      await vi.waitFor(() => { expect(spawn).toHaveBeenCalledOnce() })
+      controller.abort()
+
+      const settled = await settleWithin(run, SIMULATED_BOUND_MS)
+      if (settled.kind === 'watchdog') { releaseFakeChild(child); await settleWithin(run, SIMULATED_BOUND_MS) }
+
+      expect(settled).toMatchObject({
+        kind: 'error',
+        error: { code: 'ADAPTER_EXECUTION_FAILED', context: { classification } },
+      })
+      expect(signals).toEqual(expectedSignals)
+      expect(processKill).not.toHaveBeenCalled()
+    },
+    TEST_TIMEOUT_MS,
+  )
+
   it('ends within the bound when an input responder never settles', async () => {
     const child = createFakeChild()
     const spawn = vi.fn(() => child)
@@ -482,6 +543,51 @@ describe('stop of a run, behaviour that stays as it is', () => {
       context: expect.objectContaining({ exitCode: 3 }),
     })
     expect(probe).not.toHaveBeenCalled()
+  }, TEST_TIMEOUT_MS)
+
+  it('sends no signal and no probe for a cancel, a time limit or an overflow after a text-mode run ended by itself', async () => {
+    // The time limit ends only after the simulated run has ended by itself.
+    const LATE_LIMIT_MS = 400
+    const child = createFakeChild()
+    const signals: NodeJS.Signals[] = []
+    const probe = vi.fn((): ProbeAnswer => 'not_proven_gone')
+    const spawn = vi.fn(() => child)
+    const processKill = vi.spyOn(process, 'kill').mockImplementation(() => true)
+    try {
+      const controller = new AbortController()
+      const run = runJsonlProcess({
+        command: 'fake-cli',
+        args: [],
+        signal: controller.signal,
+        stdoutMode: 'text',
+        timeoutMs: LATE_LIMIT_MS,
+        terminationGraceMs: SIMULATED_GRACE_MS,
+        limits: { stderrBytes: 16 },
+      }, {
+        spawn,
+        platform: 'linux',
+        killProcessTree: (_child, signal) => { signals.push(signal) },
+        probeProcessGroup: probe,
+      })
+      const first = run.next()
+      await vi.waitFor(() => { expect(spawn).toHaveBeenCalledOnce() })
+      child.stdout.end('answer\n')
+      child.exitCode = 0
+      child.emit('close', 0, null)
+      await expect(first).resolves.toMatchObject({ done: false, value: { type: 'text_result', content: 'answer' } })
+
+      // The consumer holds the result; the run itself has ended.
+      controller.abort()
+      child.stderr.write('x'.repeat(64))
+      await pause(LATE_LIMIT_MS + SIMULATED_GRACE_MS * 4)
+
+      expect(signals).toEqual([])
+      expect(probe).not.toHaveBeenCalled()
+      expect(processKill).not.toHaveBeenCalled()
+      await expect(run.next()).resolves.toEqual({ done: true, value: undefined })
+    } finally {
+      processKill.mockRestore()
+    }
   }, TEST_TIMEOUT_MS)
 
   it('does not probe a cancel that comes before a child exists', async () => {

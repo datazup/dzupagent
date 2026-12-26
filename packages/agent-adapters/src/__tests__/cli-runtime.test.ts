@@ -48,6 +48,12 @@ function createTrackedHomeProjection(cleanup: () => Promise<void>): CliHomeProje
   }
 }
 
+/**
+ * Grace time of the cases that cancel a real child. Such a run now ends when its process group is
+ * proven gone, inside two grace times: the child must have ended by then, also on a loaded host.
+ */
+const NATIVE_GRACE_MS = 200
+
 describe('bounded CLI runtime', () => {
   it.each([undefined, null])('holds a rejected authorization even when the reason is %s', async reason => {
     const spawn = vi.fn(); const cleanup = vi.fn(async () => undefined);
@@ -188,6 +194,16 @@ describe('bounded CLI runtime', () => {
     expect(records).toEqual([expect.objectContaining({ type: 'text_result', content: 'plain answer', duration_ms: expect.any(Number) })])
   })
 
+  it('reports a text-mode run without output as one result record with empty content', async () => {
+    const records = await collect(runJsonlProcess({
+      command: process.execPath,
+      args: ['-e', ''],
+      stdoutMode: 'text',
+    }))
+
+    expect(records).toEqual([expect.objectContaining({ type: 'text_result', content: '', duration_ms: expect.any(Number) })])
+  })
+
   it('classifies timeout and terminates the child', async () => {
     const child = createInjectedChild()
     const killed: NodeJS.Signals[] = []
@@ -248,7 +264,7 @@ describe('bounded CLI runtime', () => {
       command: process.execPath,
       args: ['-e', `process.on('SIGTERM',()=>{});setInterval(()=>{},1000)`],
       signal: controller.signal,
-      terminationGraceMs: 20,
+      terminationGraceMs: NATIVE_GRACE_MS,
     }))).rejects.toMatchObject({ code: 'AGENT_ABORTED' })
   })
 
@@ -263,7 +279,7 @@ describe('bounded CLI runtime', () => {
       command: process.execPath,
       args: ['-e', `setInterval(()=>{},1000)`],
       signal: abortController.signal,
-      terminationGraceMs: 20,
+      terminationGraceMs: NATIVE_GRACE_MS,
     }))
     const abortedExpectation = expect(aborted).rejects.toMatchObject({ code: 'AGENT_ABORTED' })
 
@@ -367,7 +383,7 @@ describe('bounded CLI runtime', () => {
             command: process.execPath,
             args: ['-e', `setInterval(()=>{},1000)`],
             signal: controller.signal,
-            terminationGraceMs: 20,
+            terminationGraceMs: NATIVE_GRACE_MS,
             homeProjection,
           }))
         },
@@ -550,7 +566,7 @@ describe('CLI home projection', () => {
       command: process.execPath,
       args: ['-e', `setInterval(()=>{},1000)`],
       signal: abortController.signal,
-      terminationGraceMs: 20,
+      terminationGraceMs: NATIVE_GRACE_MS,
       homeProjection: second,
     }))
 

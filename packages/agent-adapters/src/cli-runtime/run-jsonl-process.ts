@@ -257,7 +257,7 @@ export async function* runJsonlProcess(
       const outcome = await stop.finished
       for (const stream of [child.stdout, child.stderr, child.stdin]) stream?.destroy()
       if (outcome === 'survived') throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
-    }
+    } else stop = undefined // The run ended by itself: a later cancel, time limit or overflow sends nothing.
     closed = true
     if (terminationReason === 'timeout') throw timeoutError(specification)
     if (terminationReason === 'abort') throw abortedError(specification.command)
@@ -282,6 +282,9 @@ export async function* runJsonlProcess(
       }
     }
   } catch (error) {
+    // A stop operation that started ends the run, also when the stream failed in the meantime.
+    if (stop?.started && (await stop.finished) === 'survived')
+      throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
     if (error instanceof ForgeError) throw error
     throw ForgeError.wrap(error, {
       code: 'ADAPTER_EXECUTION_FAILED',

@@ -57,9 +57,44 @@ describe('default process-group probe over injected answers', () => {
     expect(probeProcessGroupWith(GROUP, system(null, table))).toBe('not_proven_gone')
   })
 
-  it('answers gone when every member of the group is an unreaped process', () => {
+  it('answers gone when every member of the group is an unreaped process, after two readings of the table', () => {
     const table = [row(GROUP, GROUP, 'Z'), row(GROUP + 1, GROUP, 'Z'), row(7, 7, 'R')]
-    expect(probeProcessGroupWith(GROUP, system(null, table))).toBe('gone')
+    const answers = system(null, table)
+    expect(probeProcessGroupWith(GROUP, answers)).toBe('gone')
+    expect(answers.tableReads()).toBe(2)
+  })
+
+  it('answers not proven gone when the second reading lists a running member that the first one missed', () => {
+    const readings = [
+      [row(GROUP, GROUP, 'Z')],
+      [row(GROUP, GROUP, 'Z'), row(GROUP + 1, GROUP, 'S')],
+    ]
+    let reads = 0
+    const answers: ProcessGroupProbeSystem = {
+      platform: 'linux',
+      signalGroupZero: () => null,
+      readProcessTable: () => readings[reads++] ?? null,
+    }
+    expect(probeProcessGroupWith(GROUP, answers)).toBe('not_proven_gone')
+    expect(reads).toBe(2)
+  })
+
+  it('answers not proven gone without a reading of the table when the group leader still runs', () => {
+    const answers = system(null, [row(GROUP, GROUP, 'Z')])
+    const readProcessRow = vi.fn(() => row(GROUP, GROUP, 'S'))
+    expect(probeProcessGroupWith(GROUP, { ...answers, readProcessRow })).toBe('not_proven_gone')
+    expect(readProcessRow).toHaveBeenCalledWith(GROUP)
+    expect(answers.tableReads()).toBe(0)
+  })
+
+  it.each([
+    ['is an unreaped process', row(GROUP, GROUP, 'Z')],
+    ['cannot be read', null],
+    ['has left the group', row(GROUP, GROUP + 9, 'S')],
+  ] as const)('reads the table when the group leader %s', (_label, leader) => {
+    const answers = system(null, [row(GROUP, GROUP, 'Z'), row(GROUP + 1, GROUP, 'S')])
+    expect(probeProcessGroupWith(GROUP, { ...answers, readProcessRow: () => leader })).toBe('not_proven_gone')
+    expect(answers.tableReads()).toBe(1)
   })
 
   it('answers not proven gone for an unreaped first thread while other threads run', () => {
