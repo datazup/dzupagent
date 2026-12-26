@@ -9,6 +9,13 @@ import {
   type CliRuntimeDependencies,
   type CliRuntimeLimits,
 } from './types.js'
+import {
+  createProcessGroupStop,
+  decideProcessGroupStopMode,
+  defaultProbeProcessGroup,
+  STOP_FINISHED,
+  type ProcessGroupStop,
+} from './process-group.js'
 
 type TerminationReason = 'abort' | 'timeout' | 'overflow'
 
@@ -25,6 +32,8 @@ export async function* runJsonlProcess(
   const graceMs = specification.terminationGraceMs ?? 5_000
   const platform = dependencies.platform ?? process.platform
   let child: ChildProcess | undefined
+  // Verified mode only: the one bounded stop of the child's process group (see process-group.ts).
+  let stop: ProcessGroupStop | undefined
   let terminationReason: TerminationReason | undefined
   let closed = false
   // ERR-C-08: first ChildProcess/stdin 'error' observed *after* spawn resolved.
@@ -44,9 +53,8 @@ export async function* runJsonlProcess(
     diagnosticCount += 1
   }
 
-  const killTree = (signal: NodeJS.Signals): void => {
+  const signalTree = (signal: NodeJS.Signals): void => {
     if (!child) return
-    if (closed || child.exitCode !== null) return
     try {
       if (dependencies.killProcessTree) dependencies.killProcessTree(child, signal)
       else defaultKillProcessTree(child, signal, platform)
@@ -54,7 +62,12 @@ export async function* runJsonlProcess(
       // Exit classification below remains authoritative even when signalling races.
     }
   }
-  const terminate = (reason: TerminationReason): void => {
+  const killTree = (signal: NodeJS.Signals): void => {
+    if (!child) return
+    if (closed || child.exitCode !== null) return
+    signalTree(signal)
+  }
+  const legacyTerminate = (reason: TerminationReason): void => {
     terminationReason ??= reason
     if (!child || closed || child.exitCode !== null) return
     killTree('SIGTERM')
@@ -64,6 +77,15 @@ export async function* runJsonlProcess(
       }, graceMs)
       escalation.unref?.()
     }
+  }
+  const terminate = (reason: TerminationReason): void => {
+    if (!stop) {
+      legacyTerminate(reason)
+      return
+    }
+    // Verified mode: the group is stopped and probed whatever the direct child's exit code is.
+    terminationReason ??= reason
+    stop.start()
   }
   const onAbort = (): void => terminate('abort')
 
@@ -95,6 +117,25 @@ export async function* runJsonlProcess(
       shell: false,
     })
     closed = child.exitCode !== null
+    const spawned = child
+    const stopMode = decideProcessGroupStopMode({
+      platform,
+      spawnInjected: dependencies.spawn !== undefined,
+      killInjected: dependencies.killProcessTree !== undefined,
+      probeInjected: dependencies.probeProcessGroup !== undefined,
+      pid: spawned.pid,
+      ownGroup: platform !== 'win32',
+    })
+    if (stopMode !== 'legacy') {
+      stop = createProcessGroupStop({
+        graceMs,
+        setTimer,
+        signal: signalTree,
+        probe: () => dependencies.probeProcessGroup
+          ? dependencies.probeProcessGroup(spawned)
+          : defaultProbeProcessGroup(spawned.pid, platform),
+      })
+    }
 
     // ERR-C-08: `waitForSpawn` only attaches a `once('error')` listener, which
     // is consumed the moment spawn settles. A ChildProcess 'error' emitted
@@ -137,7 +178,9 @@ export async function* runJsonlProcess(
     if (!stdout) throw executionError(specification.command, 'Child stdout is unavailable')
 
     let buffer = Buffer.alloc(0)
-    for await (const chunk of stdout) {
+    // Verified mode: the read is abandoned once a stop operation has finished, also while a
+    // surviving process keeps the pipe open.
+    for await (const chunk of stop ? stop.abandonable<unknown>(stdout) : stdout) {
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
       stdoutBytes += bytes.byteLength
       if (stdoutBytes > limits.stdoutBytes) {
@@ -180,7 +223,8 @@ export async function* runJsonlProcess(
               )
             : undefined
           yield record
-          const settledAnswer = await pendingAnswer
+          const settledAnswer = stop ? await stop.race(pendingAnswer) : await pendingAnswer
+          if (settledAnswer === STOP_FINISHED) break
           if (settledAnswer && 'error' in settledAnswer) throw settledAnswer.error
           const answer = settledAnswer?.answer
           // ERR-C-08: a write to a stdin whose peer already exited emits EPIPE.
@@ -207,7 +251,13 @@ export async function* runJsonlProcess(
       }
     }
 
-    const { code, signal } = await waitForClose(child)
+    const exit = stop ? await stop.race(waitForClose(child)) : await waitForClose(child)
+    if (stop?.started) {
+      // The stop operation ends the run: no wait for the pipes, a responder or the close event.
+      const outcome = await stop.finished
+      for (const stream of [child.stdout, child.stderr, child.stdin]) stream?.destroy()
+      if (outcome === 'survived') throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
+    }
     closed = true
     if (terminationReason === 'timeout') throw timeoutError(specification)
     if (terminationReason === 'abort') throw abortedError(specification.command)
@@ -215,6 +265,7 @@ export async function* runJsonlProcess(
     // ERR-C-08: a post-spawn process error is the authoritative cause; report
     // it as a clean adapter failure rather than an opaque non-zero exit.
     if (postSpawnError) throw classifySpawnError(specification.command, postSpawnError)
+    const { code, signal } = exit === STOP_FINISHED ? { code: null, signal: null } : exit
     if (code !== 0) {
       throw new ForgeError({
         code: 'ADAPTER_EXECUTION_FAILED',
@@ -242,7 +293,9 @@ export async function* runJsonlProcess(
     if (timeout) clearTimer(timeout)
     if (escalation) clearTimer(escalation)
     specification.signal?.removeEventListener('abort', onAbort)
-    if (child && !closed && child.exitCode === null) terminate(terminationReason ?? 'abort')
+    // A stop operation that already started is neither repeated nor interrupted here. Without one, also
+    // when the consumer ended the generator early, the steps are those of legacy mode in both modes.
+    if (child && !closed && child.exitCode === null && !stop?.started) legacyTerminate(terminationReason ?? 'abort')
     await cleanupHomeProjection(specification.homeProjection, dependencies)
   }
 }
@@ -423,6 +476,9 @@ function timeoutError(specification: CliRunSpecification): ForgeError {
 }
 function abortedError(command: string): ForgeError {
   return new ForgeError({ code: 'AGENT_ABORTED', message: `Process '${command}' aborted`, recoverable: true, context: { command } })
+}
+function groupSurvivedError(command: string, reason: TerminationReason): ForgeError {
+  return new ForgeError({ code: 'ADAPTER_EXECUTION_FAILED', message: `Process '${command}' was stopped (${reason}) but its process group is not proven gone`, recoverable: false, context: { command, classification: 'process_group_survived', terminationReason: reason } })
 }
 function overflowError(command: string, limits: CliRuntimeLimits): ForgeError {
   return new ForgeError({ code: 'ADAPTER_EXECUTION_FAILED', message: `Process '${command}' exceeded a configured output bound`, recoverable: false, context: { command, classification: 'output_overflow', limits } })

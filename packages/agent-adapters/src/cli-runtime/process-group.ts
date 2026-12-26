@@ -1,0 +1,317 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import type { CliProcessGroupState } from './types.js'
+
+/**
+ * Stop of a cancelled CLI run with proof that its process group is gone.
+ *
+ * Internal to the CLI runtime: the mode decision, the bounded stop operation
+ * and the default probe. Nothing here is exported from a barrel.
+ */
+
+// ---------------------------------------------------------------------------
+// Mode decision
+// ---------------------------------------------------------------------------
+
+export type ProcessGroupStopMode = 'legacy' | 'verified-simulated' | 'verified-native'
+
+export interface ProcessGroupStopModeInput {
+  readonly platform: NodeJS.Platform
+  readonly spawnInjected: boolean
+  readonly killInjected: boolean
+  readonly probeInjected: boolean
+  readonly pid: number | undefined
+  /** The child was started as the leader of its own process group. */
+  readonly ownGroup: boolean
+}
+
+/** Decided once, when the child is started. The first rule that applies wins. */
+export function decideProcessGroupStopMode(input: ProcessGroupStopModeInput): ProcessGroupStopMode {
+  if (input.platform === 'win32') return 'legacy'
+  // Only the injected functions are called: no default signal or probe reaches the operating system.
+  if (input.probeInjected && input.killInjected) return 'verified-simulated'
+  if (!input.spawnInjected && !input.killInjected && typeof input.pid === 'number' && input.ownGroup) {
+    return 'verified-native'
+  }
+  // An injected spawn without both injections, or only an injected signal function: a fake child
+  // carries an invented process id, so no default probe may run against it.
+  return 'legacy'
+}
+
+// ---------------------------------------------------------------------------
+// Default probe
+// ---------------------------------------------------------------------------
+
+export interface ProcessTableRow {
+  readonly pid: number
+  readonly processGroup: number
+  /** State letter of the process table; `Z` is an exited process that was not reaped yet. */
+  readonly state: string
+  readonly threads: number
+}
+
+/** The operating-system answers the default probe needs, injectable for tests. */
+export interface ProcessGroupProbeSystem {
+  readonly platform: NodeJS.Platform
+  /** Signal 0 to the group: `null` when the group exists, otherwise the error code. */
+  signalGroupZero(processGroup: number): string | null
+  /** Every readable row of the process table, or `null` when the table cannot be read. */
+  readProcessTable(): readonly ProcessTableRow[] | null
+}
+
+/**
+ * `gone` when the group does not exist, or when every member is an unreaped
+ * (zombie) process, which can neither run nor write. Everything else, also
+ * every error and every platform without a readable process table, is
+ * `not_proven_gone`.
+ */
+export function probeProcessGroupWith(processGroup: number, system: ProcessGroupProbeSystem): CliProcessGroupState {
+  const error = system.signalGroupZero(processGroup)
+  if (error === 'ESRCH') return 'gone'
+  if (error !== null) return 'not_proven_gone'
+  if (system.platform !== 'linux') return 'not_proven_gone'
+  const table = system.readProcessTable()
+  if (table === null) return 'not_proven_gone'
+  const members = table.filter((row) => row.processGroup === processGroup)
+  // The group exists but no member is visible: nothing is proven.
+  if (members.length === 0) return 'not_proven_gone'
+  // A zombie row with more than one thread is a process whose first thread ended while others run.
+  return members.every((row) => (row.state === 'Z' || row.state === 'X') && row.threads <= 1)
+    ? 'gone'
+    : 'not_proven_gone'
+}
+
+/** Parses one `/proc/<pid>/stat` line. The command name may contain spaces and parentheses. */
+export function parseProcessStat(text: string): ProcessTableRow | null {
+  const open = text.indexOf('(')
+  const close = text.lastIndexOf(')')
+  if (open < 0 || close < open) return null
+  const pid = Number(text.slice(0, open).trim())
+  // After the command name: state, parent, process group, ..., and the thread count as the 18th field.
+  const fields = text.slice(close + 1).trim().split(/\s+/)
+  const state = fields[0]
+  const processGroup = Number(fields[2])
+  const threads = Number(fields[17])
+  if (!state || !Number.isInteger(pid) || !Number.isInteger(processGroup) || !Number.isInteger(threads)) return null
+  return { pid, processGroup, state, threads }
+}
+
+function readLinuxProcessTable(): readonly ProcessTableRow[] | null {
+  let entries: string[]
+  try {
+    entries = readdirSync('/proc')
+  } catch {
+    return null
+  }
+  const rows: ProcessTableRow[] = []
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue
+    let text: string
+    try {
+      text = readFileSync(`/proc/${entry}/stat`, 'utf8')
+    } catch (error) {
+      // A process that ended between the listing and the read is no longer a member of anything.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ESRCH') continue
+      return null
+    }
+    const row = parseProcessStat(text)
+    if (row === null) return null
+    rows.push(row)
+  }
+  return rows
+}
+
+/** The default probe of verified native mode. `pid` is the process group id of the child. */
+export function defaultProbeProcessGroup(pid: number | undefined, platform: NodeJS.Platform): CliProcessGroupState {
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 1) return 'not_proven_gone'
+  return probeProcessGroupWith(pid, {
+    platform,
+    signalGroupZero(processGroup) {
+      try {
+        process.kill(-processGroup, 0)
+        return null
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code ?? 'UNKNOWN'
+      }
+    },
+    readProcessTable: readLinuxProcessTable,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Bounded stop operation
+// ---------------------------------------------------------------------------
+
+const FIRST_POLL_MS = 5
+const MAX_POLL_MS = 250
+/** SIGKILL cannot be handled, so the second grace time needs no more than this. */
+const MAX_KILL_GRACE_MS = 2_000
+
+/**
+ * Delays between the probes of one grace time. They start short, so that a
+ * group that ends at once is seen at once, and their sum is the grace time:
+ * the last probe falls on its end. There is always at least one probe.
+ */
+export function pollDelays(graceMs: number): number[] {
+  const total = Number.isFinite(graceMs) && graceMs >= 1 ? Math.floor(graceMs) : 1
+  const delays: number[] = []
+  let elapsed = 0
+  let next = FIRST_POLL_MS
+  while (elapsed < total) {
+    const delay = Math.min(next, total - elapsed)
+    delays.push(delay)
+    elapsed += delay
+    next = Math.min(next * 2, MAX_POLL_MS)
+  }
+  return delays
+}
+
+export function killGraceMs(graceMs: number): number {
+  return Math.min(Number.isFinite(graceMs) && graceMs >= 1 ? graceMs : 1, MAX_KILL_GRACE_MS)
+}
+
+export type ProcessGroupStopOutcome = 'gone' | 'survived'
+
+/** What a wait resolves to when the stop operation finished before it. */
+export const STOP_FINISHED: unique symbol = Symbol('process-group-stop-finished')
+
+export interface ProcessGroupStopOptions {
+  readonly graceMs: number
+  /** Sends the signal to the process group. */
+  readonly signal: (signal: NodeJS.Signals) => void
+  readonly probe: () => CliProcessGroupState
+  readonly setTimer: typeof setTimeout
+}
+
+/** A source of output that can be closed from outside, as a readable stream can. */
+type DestroyableSource<T> = AsyncIterable<T> & { destroy(): unknown }
+
+export interface ProcessGroupStop {
+  readonly started: boolean
+  /** Starts the one stop operation. Later calls do nothing. */
+  start(): void
+  /** Settles when the stop operation has finished. Never rejects; stays pending while it was not started. */
+  readonly finished: Promise<ProcessGroupStopOutcome>
+  /** The value of `pending`, or `STOP_FINISHED` when the stop operation finishes first. */
+  race<T>(pending: T | PromiseLike<T>): Promise<T | typeof STOP_FINISHED>
+  /** Iterates `source` and abandons it, closing it, once the stop operation has finished. */
+  abandonable<T>(source: DestroyableSource<T>): AsyncIterable<T>
+}
+
+/**
+ * One bounded stop of a process group: SIGTERM, probes during the grace time,
+ * SIGKILL at its end if the group is not proven gone, probes during a second
+ * grace time. `gone` is final: after it no signal and no probe follows, which
+ * bounds the case where the id is given to a new process later.
+ *
+ * Remaining risk: a group id is protected only while a member of the group
+ * lives. If the whole group ended and a new group leader got the same id,
+ * inside the grace times or before a stop that starts after the direct child
+ * was reaped, the signals reach that group. The operating system gives no way
+ * to tell the two apart by id.
+ *
+ * The timers are not unreferenced: a caller awaits `finished`, and nothing
+ * else may keep the event loop alive once the child's pipes are closed.
+ */
+export function createProcessGroupStop(options: ProcessGroupStopOptions): ProcessGroupStop {
+  let started = false
+  let outcome: ProcessGroupStopOutcome | undefined
+  const waiters = new Set<() => void>()
+  let resolveFinished: (value: ProcessGroupStopOutcome) => void = () => undefined
+  const finished = new Promise<ProcessGroupStopOutcome>((resolve) => { resolveFinished = resolve })
+
+  const finish = (value: ProcessGroupStopOutcome): void => {
+    if (outcome !== undefined) return
+    outcome = value
+    resolveFinished(value)
+    for (const wake of [...waiters]) wake()
+    waiters.clear()
+  }
+  const provenGone = (): boolean => {
+    try {
+      return options.probe() === 'gone'
+    } catch {
+      return false
+    }
+  }
+  const send = (signal: NodeJS.Signals): void => {
+    try {
+      options.signal(signal)
+    } catch {
+      // The probe decides, not the result of the signal.
+    }
+  }
+  /** Probes after each delay; `exhausted` runs when the last probe did not prove the group gone. */
+  const poll = (delays: readonly number[], index: number, exhausted: () => void): void => {
+    const delay = delays[index]
+    if (delay === undefined) {
+      exhausted()
+      return
+    }
+    options.setTimer(() => {
+      if (provenGone()) finish('gone')
+      else poll(delays, index + 1, exhausted)
+    }, delay)
+  }
+
+  const race = <T>(pending: T | PromiseLike<T>): Promise<T | typeof STOP_FINISHED> => {
+    if (outcome !== undefined) return Promise.resolve(STOP_FINISHED)
+    return new Promise<T | typeof STOP_FINISHED>((resolve, reject) => {
+      const wake = (): void => resolve(STOP_FINISHED)
+      waiters.add(wake)
+      Promise.resolve(pending).then(
+        (value) => { waiters.delete(wake); resolve(value) },
+        (error: unknown) => { waiters.delete(wake); reject(error) },
+      )
+    })
+  }
+
+  return {
+    get started() {
+      return started
+    },
+    finished,
+    start() {
+      if (started) return
+      started = true
+      send('SIGTERM')
+      poll(pollDelays(options.graceMs), 0, () => {
+        // Whether or not the direct child has an exit code.
+        send('SIGKILL')
+        poll(pollDelays(killGraceMs(options.graceMs)), 0, () => finish('survived'))
+      })
+    },
+    race,
+    abandonable<T>(source: DestroyableSource<T>): AsyncIterable<T> {
+      return {
+        [Symbol.asyncIterator](): AsyncIterator<T> {
+          const inner = source[Symbol.asyncIterator]()
+          let ended = false
+          const end = (): IteratorResult<T> => {
+            if (!ended) {
+              ended = true
+              source.destroy()
+            }
+            return { done: true, value: undefined }
+          }
+          return {
+            async next(): Promise<IteratorResult<T>> {
+              if (ended) return { done: true, value: undefined }
+              const pending = inner.next()
+              const result = await race(pending)
+              if (result === STOP_FINISHED) {
+                // The abandoned read ends with the close of the source; its result is not needed.
+                pending.then(undefined, () => undefined)
+                return end()
+              }
+              if (result.done) ended = true
+              return result
+            },
+            async return(): Promise<IteratorResult<T>> {
+              return end()
+            },
+          }
+        },
+      }
+    },
+  }
+}
