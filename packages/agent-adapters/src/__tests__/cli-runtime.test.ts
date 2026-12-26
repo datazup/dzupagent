@@ -558,7 +558,7 @@ describe('CLI home projection', () => {
         `setTimeout(()=>{`,
         `const config=fs.readFileSync(process.env.TEST_CLI_HOME+'/config.json','utf8')`,
         `process.stdout.write(JSON.stringify({run:'success',home:process.env.TEST_CLI_HOME,config})+'\\n')`,
-        `},80)`,
+        `},1500)`, // long after the stop of the other run has ended, also on a loaded host
       ].join(';')],
       homeProjection: first,
     }))

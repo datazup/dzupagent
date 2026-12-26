@@ -13,6 +13,7 @@ import {
   createProcessGroupStop,
   decideProcessGroupStopMode,
   defaultProbeProcessGroup,
+  groupSurvivedError,
   STOP_FINISHED,
   type ProcessGroupStop,
 } from './process-group.js'
@@ -31,6 +32,7 @@ export async function* runJsonlProcess(
   const clearTimer = dependencies.clearTimer ?? clearTimeout
   const graceMs = specification.terminationGraceMs ?? 5_000
   const platform = dependencies.platform ?? process.platform
+  const { killProcessTree, probeProcessGroup } = dependencies // taken once: the decided mode holds for them
   let child: ChildProcess | undefined
   // Verified mode only: the one bounded stop of the child's process group (see process-group.ts).
   let stop: ProcessGroupStop | undefined
@@ -56,7 +58,7 @@ export async function* runJsonlProcess(
   const signalTree = (signal: NodeJS.Signals): void => {
     if (!child) return
     try {
-      if (dependencies.killProcessTree) dependencies.killProcessTree(child, signal)
+      if (killProcessTree) killProcessTree(child, signal)
       else defaultKillProcessTree(child, signal, platform)
     } catch {
       // Exit classification below remains authoritative even when signalling races.
@@ -88,6 +90,13 @@ export async function* runJsonlProcess(
     stop.start()
   }
   const onAbort = (): void => terminate('abort')
+  const reasonError = (reason: TerminationReason): ForgeError => reason === 'timeout' ? timeoutError(specification)
+    : reason === 'abort' ? abortedError(specification.command) : overflowError(specification.command, limits)
+  /** A stop operation that started ends the run with this, whatever else failed meanwhile. */
+  const stoppedError = async (active: ProcessGroupStop): Promise<ForgeError> => {
+    const reason = terminationReason ?? 'abort'
+    return (await active.finished) === 'survived' ? groupSurvivedError(specification.command, reason) : reasonError(reason)
+  }
 
   try {
     assertCommand(specification.command)
@@ -121,8 +130,8 @@ export async function* runJsonlProcess(
     const stopMode = decideProcessGroupStopMode({
       platform,
       spawnInjected: dependencies.spawn !== undefined,
-      killInjected: dependencies.killProcessTree !== undefined,
-      probeInjected: dependencies.probeProcessGroup !== undefined,
+      killInjected: killProcessTree !== undefined,
+      probeInjected: probeProcessGroup !== undefined,
       pid: spawned.pid,
       ownGroup: platform !== 'win32',
     })
@@ -132,8 +141,8 @@ export async function* runJsonlProcess(
         graceMs,
         setTimer,
         signal: signalTree,
-        probe: () => dependencies.probeProcessGroup
-          ? dependencies.probeProcessGroup(spawned)
+        probe: () => probeProcessGroup
+          ? probeProcessGroup(spawned)
           : defaultProbeProcessGroup(spawned.pid, platform, probeMemory),
       })
     }
@@ -179,8 +188,7 @@ export async function* runJsonlProcess(
     if (!stdout) throw executionError(specification.command, 'Child stdout is unavailable')
 
     let buffer = Buffer.alloc(0)
-    // Verified mode: the read is abandoned once a stop operation has finished, also while a
-    // surviving process keeps the pipe open.
+    // Verified mode: the read is abandoned once a stop has finished, also while a survivor keeps the pipe open.
     for await (const chunk of stop ? stop.abandonable<unknown>(stdout) : stdout) {
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
       stdoutBytes += bytes.byteLength
@@ -225,9 +233,10 @@ export async function* runJsonlProcess(
                 (error: unknown) => ({ error }),
               )
             : undefined
+          if (stop?.started) break // the responder itself cancelled the run: see above
           yield record
           const settledAnswer = stop ? await stop.race(pendingAnswer) : await pendingAnswer
-          if (settledAnswer === STOP_FINISHED) break
+          if (settledAnswer === STOP_FINISHED || stop?.started) break // no answer is written during a stop
           if (settledAnswer && 'error' in settledAnswer) throw settledAnswer.error
           const answer = settledAnswer?.answer
           // ERR-C-08: a write to a stdin whose peer already exited emits EPIPE.
@@ -255,15 +264,11 @@ export async function* runJsonlProcess(
     }
 
     const exit = stop ? await stop.race(waitForClose(child)) : await waitForClose(child)
-    if (stop?.started) {
-      // The stop operation ends the run: no wait for the pipes, a responder or the close event.
-      if ((await stop.finished) === 'survived')
-        throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
-    } else stop = undefined // The run ended by itself: a later cancel, time limit or overflow sends nothing.
+    // The stop operation ends the run: no wait for the pipes, a responder or the close event.
+    if (stop?.started) throw await stoppedError(stop)
+    stop = undefined // The run ended by itself: a later cancel, time limit or overflow sends nothing.
     closed = true
-    if (terminationReason === 'timeout') throw timeoutError(specification)
-    if (terminationReason === 'abort') throw abortedError(specification.command)
-    if (terminationReason === 'overflow') throw overflowError(specification.command, limits)
+    if (terminationReason) throw reasonError(terminationReason)
     // ERR-C-08: a post-spawn process error is the authoritative cause; report
     // it as a clean adapter failure rather than an opaque non-zero exit.
     if (postSpawnError) throw classifySpawnError(specification.command, postSpawnError)
@@ -284,9 +289,8 @@ export async function* runJsonlProcess(
       }
     }
   } catch (error) {
-    // A stop operation that started ends the run, also when the stream failed in the meantime.
-    if (stop?.started && (await stop.finished) === 'survived')
-      throw groupSurvivedError(specification.command, terminationReason ?? 'abort')
+    // Also when the stream failed in the meantime: the error of the stop, not that of the stream.
+    if (stop?.started) throw await stoppedError(stop)
     if (error instanceof ForgeError) throw error
     throw ForgeError.wrap(error, {
       code: 'ADAPTER_EXECUTION_FAILED',
@@ -303,6 +307,7 @@ export async function* runJsonlProcess(
       // it has finished, also when the consumer ended the generator meanwhile (no error leaves then).
       await stop.finished
       for (const stream of [child?.stdout, child?.stderr, child?.stdin]) stream?.destroy()
+      if (typeof child?.unref === 'function') child.unref() // a surviving child must not keep the host alive
     } else {
       // Also after an early end by the consumer: the legacy steps in both modes, and no stop after the run.
       stop = undefined
@@ -488,9 +493,6 @@ function timeoutError(specification: CliRunSpecification): ForgeError {
 }
 function abortedError(command: string): ForgeError {
   return new ForgeError({ code: 'AGENT_ABORTED', message: `Process '${command}' aborted`, recoverable: true, context: { command } })
-}
-function groupSurvivedError(command: string, reason: TerminationReason): ForgeError {
-  return new ForgeError({ code: 'ADAPTER_EXECUTION_FAILED', message: `Process '${command}' was stopped (${reason}) but its process group is not proven gone`, recoverable: false, context: { command, classification: 'process_group_survived', terminationReason: reason } })
 }
 function overflowError(command: string, limits: CliRuntimeLimits): ForgeError {
   return new ForgeError({ code: 'ADAPTER_EXECUTION_FAILED', message: `Process '${command}' exceeded a configured output bound`, recoverable: false, context: { command, classification: 'output_overflow', limits } })

@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { ForgeError } from '@dzupagent/core/events'
 import type { CliProcessGroupState } from './types.js'
 
 /**
@@ -194,20 +195,19 @@ const MIN_KILL_GRACE_MS = 1_000
 /**
  * Delays between the probes of one grace time. They start short, so that a
  * group that ends at once is seen at once, and their sum is the grace time:
- * the last probe falls on its end. There is always at least one probe.
+ * the last probe falls on its end. There is always at least one probe. The
+ * delays are produced one by one: a very long grace time costs no memory.
  */
-export function pollDelays(graceMs: number): number[] {
+export function* pollDelays(graceMs: number): Generator<number, void, undefined> {
   const total = Number.isFinite(graceMs) && graceMs >= 1 ? Math.floor(graceMs) : 1
-  const delays: number[] = []
   let elapsed = 0
   let next = FIRST_POLL_MS
   while (elapsed < total) {
     const delay = Math.min(next, total - elapsed)
-    delays.push(delay)
+    yield delay
     elapsed += delay
     next = Math.min(next * 2, MAX_POLL_MS)
   }
-  return delays
 }
 
 /** The second grace time: the first one, held between the two bounds above. */
@@ -217,6 +217,16 @@ export function killGraceMs(graceMs: number): number {
 }
 
 export type ProcessGroupStopOutcome = 'gone' | 'survived'
+
+/** The error of a run whose process group is not proven gone after the stop operation. */
+export function groupSurvivedError(command: string, reason: 'abort' | 'timeout' | 'overflow'): ForgeError {
+  return new ForgeError({
+    code: 'ADAPTER_EXECUTION_FAILED',
+    message: `Process '${command}' was stopped (${reason}) but its process group is not proven gone`,
+    recoverable: false,
+    context: { command, classification: 'process_group_survived', terminationReason: reason },
+  })
+}
 
 /** What a wait resolves to when the stop operation finished before it. */
 export const STOP_FINISHED: unique symbol = Symbol('process-group-stop-finished')
@@ -248,7 +258,8 @@ export interface ProcessGroupStop {
  * One bounded stop of a process group: SIGTERM, probes during the grace time,
  * SIGKILL at its end if the group is not proven gone, probes during a second
  * grace time. `gone` is final: after it no signal and no probe follows, which
- * bounds the case where the id is given to a new process later.
+ * bounds the case where the id is given to a new process later. The time of
+ * the operation is the two grace times plus what the probes themselves take.
  *
  * Remaining risk: a group id is protected only while a member of the group
  * lives. If the whole group ended and a new group leader got the same id,
@@ -288,16 +299,16 @@ export function createProcessGroupStop(options: ProcessGroupStopOptions): Proces
     }
   }
   /** Probes after each delay; `exhausted` runs when the last probe did not prove the group gone. */
-  const poll = (delays: readonly number[], index: number, exhausted: () => void): void => {
-    const delay = delays[index]
-    if (delay === undefined) {
+  const poll = (delays: Iterator<number>, exhausted: () => void): void => {
+    const delay = delays.next()
+    if (delay.done) {
       exhausted()
       return
     }
     options.setTimer(() => {
       if (provenGone()) finish('gone')
-      else poll(delays, index + 1, exhausted)
-    }, delay)
+      else poll(delays, exhausted)
+    }, delay.value)
   }
 
   const race = <T>(pending: T | PromiseLike<T>): Promise<T | typeof STOP_FINISHED> => {
@@ -321,10 +332,10 @@ export function createProcessGroupStop(options: ProcessGroupStopOptions): Proces
       if (started) return
       started = true
       send('SIGTERM')
-      poll(pollDelays(options.graceMs), 0, () => {
+      poll(pollDelays(options.graceMs), () => {
         // Whether or not the direct child has an exit code.
         send('SIGKILL')
-        poll(pollDelays(killGraceMs(options.graceMs)), 0, () => finish('survived'))
+        poll(pollDelays(killGraceMs(options.graceMs)), () => finish('survived'))
       })
     },
     race,

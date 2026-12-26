@@ -233,15 +233,20 @@ describe('stop mode decision', () => {
 })
 
 describe('probe schedule', () => {
+  it('produces the delays one by one, so a very long grace time is not laid out in advance', () => {
+    const delays = pollDelays(Number.MAX_SAFE_INTEGER)
+    expect([delays.next().value, delays.next().value, delays.next().value]).toEqual([5, 10, 20])
+  })
+
   it.each([1, 20, 150, 5_000, 60_000])('the delays of a grace time of %d ms add up to it and start short', (graceMs) => {
-    const delays = pollDelays(graceMs)
+    const delays = [...pollDelays(graceMs)]
     expect(delays.reduce((sum, delay) => sum + delay, 0)).toBe(graceMs)
     expect(delays[0]).toBeLessThanOrEqual(5)
     expect(Math.max(...delays)).toBeLessThanOrEqual(250)
   })
 
   it.each([0, -3, Number.NaN, Number.POSITIVE_INFINITY])('a grace time of %d still gives one probe', (graceMs) => {
-    expect(pollDelays(graceMs)).toEqual([1])
+    expect([...pollDelays(graceMs)]).toEqual([1])
   })
 
   it('the second grace time is the first one, held between one and two seconds', () => {

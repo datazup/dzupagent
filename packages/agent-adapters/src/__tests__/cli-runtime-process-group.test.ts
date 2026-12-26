@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -30,8 +31,11 @@ const START_BOUND_MS = 15_000
 const TEST_TIMEOUT_MS = 40_000
 /** Above every operating-system process id limit: a signal to it can only answer "no such process". */
 const FAKE_PID = 2_000_000_000
-/** In the command line of every process these tests start; the worker's id keeps parallel test runs apart. */
-const FIXTURE_MARKER = `dza-process-group-stop-fixture-${process.pid}`
+/**
+ * An argument of every process these tests start. It is unique to this test worker, and cleanup looks
+ * for it as a whole argument, so no other test run and no other command can match it.
+ */
+const FIXTURE_MARKER = `dza-process-group-stop-fixture-${process.pid}-${randomUUID()}`
 
 type Settled<T> =
   | { readonly kind: 'value'; readonly value: T }
@@ -132,24 +136,30 @@ interface FixturePids {
   readonly grandchild: number
 }
 
-/** `gone`, or the state letter of the process table (`Z` is an unreaped process). */
+/**
+ * `gone` only when the process table has no such process; otherwise its state letter (`Z` is an
+ * unreaped process) and thread count. A row that cannot be read for another reason is `unknown`.
+ */
 function processState(pid: number): string {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
-    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0] ?? 'unknown'
-  } catch {
-    return 'gone'
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    return `${fields[0] ?? 'unknown'}/${fields[17] ?? '?'}`
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return code === 'ENOENT' || code === 'ESRCH' ? 'gone' : 'unknown'
   }
 }
 
+/** Gone, or an unreaped process with no other thread left, as the probe under test counts it. */
 function noLongerRuns(pid: number): boolean {
   const state = processState(pid)
-  return state === 'gone' || state === 'Z' || state === 'X'
+  return state === 'gone' || state === 'Z/1' || state === 'X/1'
 }
 
 function isFixtureProcess(pid: number): boolean {
   try {
-    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(FIXTURE_MARKER)
+    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes(FIXTURE_MARKER)
   } catch {
     return false
   }
@@ -210,7 +220,7 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     const controller = new AbortController()
     const run = startRun({
       command: process.execPath,
-      args: ['-e', CHILD_SCRIPT, pidFile],
+      args: ['-e', CHILD_SCRIPT, pidFile, FIXTURE_MARKER],
       signal: controller.signal,
       terminationGraceMs: GRACE_MS,
     })
@@ -234,7 +244,7 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     const timeoutMs = 6_000
     const run = startRun({
       command: process.execPath,
-      args: ['-e', CHILD_SCRIPT, pidFile],
+      args: ['-e', CHILD_SCRIPT, pidFile, FIXTURE_MARKER],
       timeoutMs,
       terminationGraceMs: GRACE_MS,
     })
@@ -255,7 +265,7 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     const pidFile = nextPidFile()
     const run = startRun({
       command: process.execPath,
-      args: ['-e', CHILD_SCRIPT, pidFile],
+      args: ['-e', CHILD_SCRIPT, pidFile, FIXTURE_MARKER],
       terminationGraceMs: GRACE_MS,
       limits: { stdoutBytes: 4_096 },
     })
@@ -504,11 +514,11 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
   )
 
   it.each([
-    ['not_proven_gone', 'process_group_survived', ['SIGTERM', 'SIGKILL']],
-    ['gone', 'stream_error', ['SIGTERM']],
+    ['not_proven_gone', { code: 'ADAPTER_EXECUTION_FAILED', context: { classification: 'process_group_survived' } }, ['SIGTERM', 'SIGKILL']],
+    ['gone', { code: 'AGENT_ABORTED' }, ['SIGTERM']],
   ] as const)(
-    'a stream error after the stop started does not end the run before the stop (probe answers %s)',
-    async (answer, classification, expectedSignals) => {
+    'a stream error after the stop started neither ends the run before the stop nor replaces its error (probe answers %s)',
+    async (answer, expectedError, expectedSignals) => {
       const child = createFakeChild()
       const signals: NodeJS.Signals[] = []
       const spawn = vi.fn(() => child)
@@ -534,10 +544,7 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
       const settled = await settleWithin(run, SIMULATED_BOUND_MS)
       if (settled.kind === 'watchdog') { releaseFakeChild(child); await settleWithin(run, SIMULATED_BOUND_MS) }
 
-      expect(settled).toMatchObject({
-        kind: 'error',
-        error: { code: 'ADAPTER_EXECUTION_FAILED', context: { classification } },
-      })
+      expect(settled).toMatchObject({ kind: 'error', error: expectedError })
       expect(signals).toEqual(expectedSignals)
       expect(child.stderr.destroyed, 'the error output is closed on this path too').toBe(true)
       expect(processKill).not.toHaveBeenCalled()
@@ -577,6 +584,45 @@ describe('stop of a cancelled run, simulated child with an injected probe and si
     expect(early.kind, 'the run must not end before the stop').toBe('watchdog')
     expect(settled).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
     expect(signals).toEqual(['SIGTERM'])
+    expect(processKill).not.toHaveBeenCalled()
+  }, TEST_TIMEOUT_MS)
+
+  it('yields no record whose input responder cancelled the run, and writes no answer during the stop', async () => {
+    const child = createFakeChild()
+    const signals: NodeJS.Signals[] = []
+    let answer: ProbeAnswer = 'not_proven_gone'
+    const spawn = vi.fn(() => child)
+    const controller = new AbortController()
+    const written: string[] = []
+    child.stdin.on('data', (chunk: Buffer) => { written.push(chunk.toString('utf8')) })
+    const run = runJsonlProcess({
+      command: 'fake-cli',
+      args: [],
+      signal: controller.signal,
+      terminationGraceMs: 10_000, // far longer than the test: only the probe's answer ends the stop
+      // A listener of the approval request cancels the run before the responder returns its promise.
+      stdinResponder: (record) => {
+        if (record['event'] === 'ask') controller.abort()
+        return Promise.resolve('yes')
+      },
+    }, {
+      spawn,
+      platform: 'linux',
+      killProcessTree: (_child, signal) => { signals.push(signal) },
+      probeProcessGroup: (): ProbeAnswer => answer,
+    })
+    const next = run.next()
+    await vi.waitFor(() => { expect(spawn).toHaveBeenCalledOnce() })
+    child.stdout.write('{"event":"ask"}\n')
+    const early = await settleWithin(next, 150)
+    answer = 'gone'
+    const settled = early.kind === 'watchdog' ? await settleWithin(next, SIMULATED_BOUND_MS) : early
+    if (settled.kind === 'watchdog') releaseFakeChild(child)
+
+    expect(early.kind, 'nothing may leave the generator while the group is not proven gone').toBe('watchdog')
+    expect(settled).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
+    expect(signals).toEqual(['SIGTERM'])
+    expect(written).toEqual([])
     expect(processKill).not.toHaveBeenCalled()
   }, TEST_TIMEOUT_MS)
 
