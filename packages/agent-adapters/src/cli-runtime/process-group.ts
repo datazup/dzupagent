@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { performance } from 'node:perf_hooks'
 import { ForgeError } from '@dzupagent/core/events'
 import type { CliProcessGroupState } from './types.js'
 
@@ -192,24 +193,6 @@ const MAX_KILL_GRACE_MS = 2_000
 /** The operating system still needs time to end a killed process, more of it on a busy host. */
 const MIN_KILL_GRACE_MS = 1_000
 
-/**
- * Delays between the probes of one grace time. They start short, so that a
- * group that ends at once is seen at once, and their sum is the grace time:
- * the last probe falls on its end. There is always at least one probe. The
- * delays are produced one by one: a very long grace time costs no memory.
- */
-export function* pollDelays(graceMs: number): Generator<number, void, undefined> {
-  const total = Number.isFinite(graceMs) && graceMs >= 1 ? Math.floor(graceMs) : 1
-  let elapsed = 0
-  let next = FIRST_POLL_MS
-  while (elapsed < total) {
-    const delay = Math.min(next, total - elapsed)
-    yield delay
-    elapsed += delay
-    next = Math.min(next * 2, MAX_POLL_MS)
-  }
-}
-
 /** The second grace time: the first one, held between the two bounds above. */
 export function killGraceMs(graceMs: number): number {
   const grace = Number.isFinite(graceMs) && graceMs >= 1 ? graceMs : 1
@@ -237,6 +220,8 @@ export interface ProcessGroupStopOptions {
   readonly signal: (signal: NodeJS.Signals) => void
   readonly probe: () => CliProcessGroupState
   readonly setTimer: typeof setTimeout
+  /** A monotonic clock in milliseconds. Default: `performance.now`. */
+  readonly now?: () => number
 }
 
 /** A source of output that can be closed from outside, as a readable stream can. */
@@ -258,8 +243,22 @@ export interface ProcessGroupStop {
  * One bounded stop of a process group: SIGTERM, probes during the grace time,
  * SIGKILL at its end if the group is not proven gone, probes during a second
  * grace time. `gone` is final: after it no signal and no probe follows, which
- * bounds the case where the id is given to a new process later. The time of
- * the operation is the two grace times plus what the probes themselves take.
+ * bounds the case where the id is given to a new process later.
+ *
+ * Each grace time is a deadline on a monotonic clock, so the time that the
+ * probes themselves take, and a timer that fires late, count toward it. The
+ * delays between probes start short, so that a group that ends at once is
+ * seen at once, and double up to the poll interval. The operation remembers
+ * its longest probe and starts a probe only when that time still fits before
+ * the deadline; the last probe of a grace time is placed so that it ends on
+ * the deadline. There is at least one probe per grace time, and SIGKILL is
+ * never sent before the end of the first one.
+ *
+ * So the whole operation takes the two grace times, plus only what a probe
+ * takes longer than every probe before it (a probe is synchronous and is not
+ * interrupted; the first probe has no earlier one). For a probe that stays
+ * under the poll interval that is the bound "the two grace times plus the
+ * poll interval".
  *
  * Remaining risk: a group id is protected only while a member of the group
  * lives. If the whole group ended and a new group leader got the same id,
@@ -284,11 +283,17 @@ export function createProcessGroupStop(options: ProcessGroupStopOptions): Proces
     for (const wake of [...waiters]) wake()
     waiters.clear()
   }
+  const now = options.now ?? ((): number => performance.now())
+  /** The longest probe of this operation so far. */
+  let probeCost = 0
   const provenGone = (): boolean => {
+    const startedAt = now()
     try {
       return options.probe() === 'gone'
     } catch {
       return false
+    } finally {
+      probeCost = Math.max(probeCost, now() - startedAt)
     }
   }
   const send = (signal: NodeJS.Signals): void => {
@@ -299,16 +304,32 @@ export function createProcessGroupStop(options: ProcessGroupStopOptions): Proces
     }
   }
   /** Probes after each delay; `exhausted` runs when the last probe did not prove the group gone. */
-  const poll = (delays: Iterator<number>, exhausted: () => void): void => {
-    const delay = delays.next()
-    if (delay.done) {
-      exhausted()
-      return
+  /** Probes until the deadline of one grace time; `exhausted` runs at the deadline when the group is not proven gone. */
+  const pollUntil = (graceMs: number, exhausted: () => void): void => {
+    const deadline = now() + (Number.isFinite(graceMs) && graceMs >= 1 ? graceMs : 1)
+    let step = FIRST_POLL_MS
+    let probed = false
+    const next = (): void => {
+      // The wait that is left when the next probe, as long as the longest one so far, is to end by the deadline.
+      const room = deadline - probeCost - now()
+      if (probed && room < 0) {
+        // No further probe fits: the grace time still runs to its end.
+        const rest = deadline - now()
+        if (rest > 0) options.setTimer(exhausted, Math.ceil(rest))
+        else exhausted()
+        return
+      }
+      // When no probe would fit after this one, it is the last: it waits so that it ends on the deadline.
+      const delay = room - step - probeCost < 0 ? room : step
+      step = Math.min(step * 2, MAX_POLL_MS)
+      options.setTimer(() => {
+        probed = true
+        if (provenGone()) finish('gone')
+        else if (now() >= deadline) exhausted()
+        else next()
+      }, Math.max(1, Math.ceil(delay)))
     }
-    options.setTimer(() => {
-      if (provenGone()) finish('gone')
-      else poll(delays, exhausted)
-    }, delay.value)
+    next()
   }
 
   const race = <T>(pending: T | PromiseLike<T>): Promise<T | typeof STOP_FINISHED> => {
@@ -332,10 +353,10 @@ export function createProcessGroupStop(options: ProcessGroupStopOptions): Proces
       if (started) return
       started = true
       send('SIGTERM')
-      poll(pollDelays(options.graceMs), () => {
+      pollUntil(options.graceMs, () => {
         // Whether or not the direct child has an exit code.
         send('SIGKILL')
-        poll(pollDelays(killGraceMs(options.graceMs)), () => finish('survived'))
+        pollUntil(killGraceMs(options.graceMs), () => finish('survived'))
       })
     },
     race,

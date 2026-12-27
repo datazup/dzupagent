@@ -108,6 +108,9 @@ function releaseFakeChild(child: FakeChild): void {
 
 type ProbeAnswer = 'gone' | 'not_proven_gone'
 
+/** The dependencies as an object that a caller, or the authorization itself, changes during a run. */
+type ChangingDependencies = { -readonly [K in keyof NonNullable<Parameters<typeof runJsonlProcess>[1]>]: NonNullable<Parameters<typeof runJsonlProcess>[1]>[K] }
+
 // ---------------------------------------------------------------------------
 // Real processes: a child that exits on SIGTERM and a grandchild that ignores it
 // ---------------------------------------------------------------------------
@@ -319,6 +322,36 @@ describe.skipIf(!linuxOnly)('stop of a cancelled run, real processes (Linux only
     expect(signals).toContainEqual([-(startedPid ?? 0), 'SIGTERM'])
     expect(signals.filter(([, signal]) => signal === 0)).toEqual([])
     expect(noLongerRuns(realPid ?? FAKE_PID)).toBe(true)
+  }, TEST_TIMEOUT_MS)
+
+  it('a spawn function that appears during the authorization is not used and does not change the mode: the real child gets the verified stop', async () => {
+    const controller = new AbortController()
+    const lateSpawn = vi.fn()
+    const dependencies: ChangingDependencies = {
+      beforeSpawn: () => { dependencies.spawn = lateSpawn },
+    }
+    const processKill = vi.spyOn(process, 'kill')
+    const run = startRun({
+      command: process.execPath,
+      args: ['-e', "process.stdout.write(JSON.stringify({type:'ready',pid:process.pid})+'\\n');setTimeout(()=>process.exit(0),120000)", FIXTURE_MARKER],
+      signal: controller.signal,
+      terminationGraceMs: GRACE_MS,
+    }, dependencies)
+    const first = await settleWithin(run.next(), START_BOUND_MS)
+    expect(first).toMatchObject({ kind: 'value', value: { done: false, value: { type: 'ready' } } })
+    const startedPid = first.kind === 'value' && !first.value.done ? Number(first.value.value['pid']) : 0
+
+    controller.abort()
+    const rest = await settleWithin(run.next(), STOP_BOUND_MS)
+    const signals = processKill.mock.calls.map(([pid, signal]) => [pid, signal])
+    processKill.mockRestore()
+
+    expect(rest).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
+    expect(lateSpawn).not.toHaveBeenCalled()
+    // The verified stop of a native child: SIGTERM to its group, then the default probe (signal 0) of that group.
+    expect(signals).toContainEqual([-startedPid, 'SIGTERM'])
+    expect(signals).toContainEqual([-startedPid, 0])
+    expect(noLongerRuns(startedPid)).toBe(true)
   }, TEST_TIMEOUT_MS)
 })
 
@@ -787,6 +820,31 @@ describe('stop of a run, behaviour that stays as it is', () => {
       const child = createFakeChild()
       const settled = await cancelIgnoringChild({ platform: 'linux' }, child)
       expect(settled).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
+      expect(processKill.mock.calls).toEqual([[-FAKE_PID, 'SIGTERM'], [-FAKE_PID, 'SIGKILL']])
+    })
+
+    it('an injected spawn that is removed during the authorization is still the one used and still decides the mode', async () => {
+      const child = createFakeChild()
+      const spawn = vi.fn(() => child)
+      const dependencies: ChangingDependencies = {
+        platform: 'linux',
+        spawn,
+        beforeSpawn: () => { dependencies.spawn = undefined },
+      }
+      const controller = new AbortController()
+      const run = collect(runJsonlProcess({
+        command: 'fake-cli',
+        args: [],
+        signal: controller.signal,
+        terminationGraceMs: SIMULATED_GRACE_MS,
+      }, dependencies))
+      await vi.waitFor(() => { expect(spawn).toHaveBeenCalledOnce() })
+      controller.abort()
+      await pause(SIMULATED_GRACE_MS * 4)
+      releaseFakeChild(child)
+      const settled = await settleWithin(run, SIMULATED_BOUND_MS)
+      expect(settled).toMatchObject({ kind: 'error', error: { code: 'AGENT_ABORTED' } })
+      // Legacy mode, as for every injected spawn without a probe: the default probe (signal 0) never ran on the fake id.
       expect(processKill.mock.calls).toEqual([[-FAKE_PID, 'SIGTERM'], [-FAKE_PID, 'SIGKILL']])
     })
 

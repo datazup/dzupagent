@@ -6,7 +6,6 @@ import {
   defaultProbeProcessGroup,
   killGraceMs,
   parseProcessStat,
-  pollDelays,
   probeProcessGroupWith,
   STOP_FINISHED,
   type ProcessGroupProbeSystem,
@@ -233,22 +232,6 @@ describe('stop mode decision', () => {
 })
 
 describe('probe schedule', () => {
-  it('produces the delays one by one, so a very long grace time is not laid out in advance', () => {
-    const delays = pollDelays(Number.MAX_SAFE_INTEGER)
-    expect([delays.next().value, delays.next().value, delays.next().value]).toEqual([5, 10, 20])
-  })
-
-  it.each([1, 20, 150, 5_000, 60_000])('the delays of a grace time of %d ms add up to it and start short', (graceMs) => {
-    const delays = [...pollDelays(graceMs)]
-    expect(delays.reduce((sum, delay) => sum + delay, 0)).toBe(graceMs)
-    expect(delays[0]).toBeLessThanOrEqual(5)
-    expect(Math.max(...delays)).toBeLessThanOrEqual(250)
-  })
-
-  it.each([0, -3, Number.NaN, Number.POSITIVE_INFINITY])('a grace time of %d still gives one probe', (graceMs) => {
-    expect([...pollDelays(graceMs)]).toEqual([1])
-  })
-
   it('the second grace time is the first one, held between one and two seconds', () => {
     // A killed process still needs time to end: a short first grace time does not shorten the second.
     expect(killGraceMs(20)).toBe(1_000)
@@ -260,36 +243,126 @@ describe('probe schedule', () => {
 })
 
 describe('bounded stop operation', () => {
-  /** A timer that records the delays and runs the callbacks in order when asked. */
-  function manualTimers(): { setTimer: typeof setTimeout; delays: number[]; runAll: () => void } {
-    const queue: Array<() => void> = []
+  /**
+   * A timer and a clock that belong together: the timer records the delays, and running a callback
+   * moves the clock by its delay. `spend` moves the clock too, as a probe that takes time does.
+   */
+  function manualTimers(): {
+    setTimer: typeof setTimeout; now: () => number; spend: (ms: number) => void; delays: number[]; runAll: () => void
+  } {
+    const queue: Array<{ callback: () => void; delay: number }> = []
     const delays: number[] = []
+    let time = 1_000
     const setTimer = ((callback: () => void, delay?: number) => {
       delays.push(delay ?? 0)
-      queue.push(callback)
+      queue.push({ callback, delay: delay ?? 0 })
       return 0 as unknown as ReturnType<typeof setTimeout>
     }) as typeof setTimeout
     return {
       setTimer,
+      now: () => time,
+      spend: (ms) => { time += ms },
       delays,
       runAll: () => {
-        while (queue.length > 0) queue.shift()?.()
+        for (let timer = queue.shift(); timer; timer = queue.shift()) {
+          time += timer.delay
+          timer.callback()
+        }
       },
     }
   }
 
-  function operation(answers: CliProcessGroupState[], graceMs = 20) {
+  function operation(answers: CliProcessGroupState[], graceMs = 20, probeMs = 0) {
     const timers = manualTimers()
-    const signals: NodeJS.Signals[] = []
-    const probe = vi.fn((): CliProcessGroupState => answers.shift() ?? 'not_proven_gone')
+    const signals: Array<{ signal: NodeJS.Signals; at: number }> = []
+    const started = timers.now()
+    const probe = vi.fn((): CliProcessGroupState => {
+      timers.spend(probeMs)
+      return answers.shift() ?? 'not_proven_gone'
+    })
     const stop = createProcessGroupStop({
       graceMs,
       setTimer: timers.setTimer,
-      signal: (signal) => { signals.push(signal) },
+      now: timers.now,
+      signal: (signal) => { signals.push({ signal, at: timers.now() - started }) },
       probe,
     })
-    return { stop, timers, signals, probe }
+    return { stop, timers, signals, probe, elapsed: () => timers.now() - started }
   }
+  const names = (signals: ReadonlyArray<{ signal: NodeJS.Signals }>): NodeJS.Signals[] => signals.map(({ signal }) => signal)
+
+  it.each([1, 20, 150, 5_000, 60_000])(
+    'with probes that take no time, the delays of a grace time of %d ms add up to both grace times and start short',
+    async (graceMs) => {
+      const { stop, timers, signals, elapsed } = operation([], graceMs)
+      stop.start()
+      timers.runAll()
+      await expect(stop.finished).resolves.toBe('survived')
+      expect(timers.delays.reduce((sum, delay) => sum + delay, 0)).toBe(graceMs + killGraceMs(graceMs))
+      expect(timers.delays[0]).toBeLessThanOrEqual(5)
+      expect(Math.max(...timers.delays)).toBeLessThanOrEqual(250)
+      // SIGKILL falls on the end of the first grace time, the end on that of the second.
+      expect(signals).toEqual([{ signal: 'SIGTERM', at: 0 }, { signal: 'SIGKILL', at: graceMs }])
+      expect(elapsed()).toBe(graceMs + killGraceMs(graceMs))
+    },
+  )
+
+  it.each([0, -3, Number.NaN, Number.POSITIVE_INFINITY])('a grace time of %d still gives one probe before SIGKILL', async (graceMs) => {
+    const { stop, timers, signals, probe } = operation(['not_proven_gone', 'gone'], graceMs)
+    stop.start()
+    timers.runAll()
+    await expect(stop.finished).resolves.toBe('gone')
+    expect(timers.delays[0]).toBe(1)
+    expect(names(signals)).toEqual(['SIGTERM', 'SIGKILL'])
+    expect(probe).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    // grace time, time of each probe, expected time of SIGKILL, expected time of the whole operation
+    [5_000, 50, 5_000, 7_000],
+    [5_000, 240, 5_000, 7_000],
+    // The first probe ends before the deadline and no second one fits: the grace time still runs to its end.
+    [20, 12, 20, 1_020],
+    // The first probe of the operation is longer than its grace time: only that probe is added.
+    [20, 400, 405, 1_405],
+  ])(
+    'the time of the probes counts toward the grace times (grace time %d ms, each probe takes %d ms)',
+    async (graceMs, probeMs, killAt, total) => {
+      const { stop, timers, signals, probe, elapsed } = operation([], graceMs, probeMs)
+      stop.start()
+      timers.runAll()
+      await expect(stop.finished).resolves.toBe('survived')
+      expect(signals).toEqual([{ signal: 'SIGTERM', at: 0 }, { signal: 'SIGKILL', at: killAt }])
+      expect(elapsed()).toBe(total)
+      // Never before the end of a grace time, and at most one first probe after both.
+      expect(killAt).toBeGreaterThanOrEqual(graceMs)
+      expect(total).toBeLessThanOrEqual(graceMs + killGraceMs(graceMs) + probeMs)
+      expect(probe.mock.calls.length).toBeGreaterThanOrEqual(2)
+    },
+  )
+
+  it('a probe that gets slower during the operation adds only its extra time', async () => {
+    const timers = manualTimers()
+    const costs = [0, 0, 0, 0, 0, 0, 0, 300]
+    let stopped = 0
+    const stop = createProcessGroupStop({
+      graceMs: 5_000,
+      setTimer: timers.setTimer,
+      now: timers.now,
+      signal: () => undefined,
+      probe: () => {
+        timers.spend(costs.shift() ?? 300)
+        return 'not_proven_gone'
+      },
+    })
+    const started = timers.now()
+    void stop.finished.then(() => { stopped = timers.now() - started })
+    stop.start()
+    timers.runAll()
+    await expect(stop.finished).resolves.toBe('survived')
+    expect(stopped).toBeGreaterThanOrEqual(5_000 + killGraceMs(5_000))
+    expect(stopped).toBeLessThanOrEqual(5_000 + killGraceMs(5_000) + 300)
+  })
 
   it('stays pending and silent until it is started', async () => {
     const { stop, signals, probe, timers } = operation([])
@@ -306,7 +379,7 @@ describe('bounded stop operation', () => {
     stop.start()
     timers.runAll()
     await expect(stop.finished).resolves.toBe('gone')
-    expect(signals).toEqual(['SIGTERM'])
+    expect(names(signals)).toEqual(['SIGTERM'])
     expect(probe).toHaveBeenCalledTimes(2)
     expect(stop.started).toBe(true)
   })
@@ -316,7 +389,7 @@ describe('bounded stop operation', () => {
     stop.start()
     timers.runAll()
     await expect(stop.finished).resolves.toBe('gone')
-    expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
+    expect(names(signals)).toEqual(['SIGTERM', 'SIGKILL'])
     expect(probe).toHaveBeenCalledTimes(4)
   })
 
@@ -325,7 +398,7 @@ describe('bounded stop operation', () => {
     stop.start()
     timers.runAll()
     await expect(stop.finished).resolves.toBe('survived')
-    expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
+    expect(names(signals)).toEqual(['SIGTERM', 'SIGKILL'])
     // 20 ms of first grace time and the floor of the second one.
     expect(timers.delays.reduce((sum, delay) => sum + delay, 0)).toBe(20 + killGraceMs(20))
     expect(probe).toHaveBeenCalledTimes(timers.delays.length)
@@ -337,6 +410,7 @@ describe('bounded stop operation', () => {
     const stop = createProcessGroupStop({
       graceMs: 20,
       setTimer: timers.setTimer,
+      now: timers.now,
       signal: (signal) => { order.push(signal) },
       probe: () => {
         order.push('probe')
@@ -354,6 +428,7 @@ describe('bounded stop operation', () => {
     const stop = createProcessGroupStop({
       graceMs: 5,
       setTimer: timers.setTimer,
+      now: timers.now,
       signal: () => { throw new Error('no such process') },
       probe: () => { throw new Error('probe failed') },
     })

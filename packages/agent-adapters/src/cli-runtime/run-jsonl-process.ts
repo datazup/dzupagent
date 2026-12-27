@@ -27,12 +27,12 @@ export async function* runJsonlProcess(
   const startedAt = Date.now()
   const admissionStartedAt = performance.now()
   const limits: CliRuntimeLimits = { ...DEFAULT_CLI_RUNTIME_LIMITS, ...specification.limits }
-  const spawn = dependencies.spawn ?? ((command, args, options) => nodeSpawn(command, [...args], options))
+  const { killProcessTree, probeProcessGroup, spawn: injectedSpawn } = dependencies // taken once, before the authorization
+  const spawn = injectedSpawn ?? ((command, args, options) => nodeSpawn(command, [...args], options))
   const setTimer = dependencies.setTimer ?? setTimeout
   const clearTimer = dependencies.clearTimer ?? clearTimeout
   const graceMs = specification.terminationGraceMs ?? 5_000
   const platform = dependencies.platform ?? process.platform
-  const { killProcessTree, probeProcessGroup } = dependencies // taken once: the decided mode holds for them
   let child: ChildProcess | undefined
   // Verified mode only: the one bounded stop of the child's process group (see process-group.ts).
   let stop: ProcessGroupStop | undefined
@@ -129,7 +129,7 @@ export async function* runJsonlProcess(
     const spawned = child
     const stopMode = decideProcessGroupStopMode({
       platform,
-      spawnInjected: dependencies.spawn !== undefined,
+      spawnInjected: injectedSpawn !== undefined,
       killInjected: killProcessTree !== undefined,
       probeInjected: probeProcessGroup !== undefined,
       pid: spawned.pid,
