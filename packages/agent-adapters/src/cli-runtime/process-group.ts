@@ -188,6 +188,11 @@ export function defaultProbeProcessGroup(
 
 const FIRST_POLL_MS = 5
 const MAX_POLL_MS = 250
+/**
+ * How far a probe may pass the deadline of its grace time when its timer fired late. Half a poll
+ * interval for each of the two grace times: together the poll interval that the bound allows.
+ */
+const LATE_PROBE_SLACK_MS = MAX_POLL_MS / 2
 /** SIGKILL cannot be handled, so the second grace time needs no more than this. */
 const MAX_KILL_GRACE_MS = 2_000
 /** The operating system still needs time to end a killed process, more of it on a busy host. */
@@ -251,14 +256,16 @@ export interface ProcessGroupStop {
  * seen at once, and double up to the poll interval. The operation remembers
  * its longest probe and starts a probe only when that time still fits before
  * the deadline; the last probe of a grace time is placed so that it ends on
- * the deadline. There is at least one probe per grace time, and SIGKILL is
- * never sent before the end of the first one.
+ * the deadline. The same is checked again when the timer of a probe fires:
+ * a timer that fired so late that the probe would pass the deadline by more
+ * than half a poll interval runs no probe, and the grace time runs to its
+ * end. There is at least one probe per grace time (its first probe always
+ * runs), and SIGKILL is never sent before the end of the first one.
  *
- * So the whole operation takes the two grace times, plus only what a probe
- * takes longer than every probe before it (a probe is synchronous and is not
- * interrupted; the first probe has no earlier one). For a probe that stays
- * under the poll interval that is the bound "the two grace times plus the
- * poll interval".
+ * So the whole operation takes the two grace times plus at most the poll
+ * interval, as long as no probe takes longer than every probe before it (a
+ * probe is synchronous and is not interrupted; the first probe has no
+ * earlier one) and the timers that carry no probe fire on time.
  *
  * Remaining risk: a group id is protected only while a member of the group
  * lives. If the whole group ended and a new group leader got the same id,
@@ -309,20 +316,28 @@ export function createProcessGroupStop(options: ProcessGroupStopOptions): Proces
     const deadline = now() + (Number.isFinite(graceMs) && graceMs >= 1 ? graceMs : 1)
     let step = FIRST_POLL_MS
     let probed = false
+    /** No further probe fits: the grace time still runs to its end. */
+    const waitOut = (): void => {
+      const rest = deadline - now()
+      if (rest > 0) options.setTimer(exhausted, Math.ceil(rest))
+      else exhausted()
+    }
     const next = (): void => {
       // The wait that is left when the next probe, as long as the longest one so far, is to end by the deadline.
       const room = deadline - probeCost - now()
       if (probed && room < 0) {
-        // No further probe fits: the grace time still runs to its end.
-        const rest = deadline - now()
-        if (rest > 0) options.setTimer(exhausted, Math.ceil(rest))
-        else exhausted()
+        waitOut()
         return
       }
       // When no probe would fit after this one, it is the last: it waits so that it ends on the deadline.
       const delay = room - step - probeCost < 0 ? room : step
       step = Math.min(step * 2, MAX_POLL_MS)
       options.setTimer(() => {
+        // The timer may have fired late: the probe must still fit, up to the slack.
+        if (probed && now() + probeCost > deadline + LATE_PROBE_SLACK_MS) {
+          waitOut()
+          return
+        }
         probed = true
         if (provenGone()) finish('gone')
         else if (now() >= deadline) exhausted()

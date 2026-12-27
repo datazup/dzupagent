@@ -245,9 +245,10 @@ describe('probe schedule', () => {
 describe('bounded stop operation', () => {
   /**
    * A timer and a clock that belong together: the timer records the delays, and running a callback
-   * moves the clock by its delay. `spend` moves the clock too, as a probe that takes time does.
+   * moves the clock by its delay. `spend` moves the clock too, as a probe that takes time does. One
+   * timer is pending at a time (the stop operation never has two), so they run in the order asked.
    */
-  function manualTimers(): {
+  function manualTimers(lateness: (dueAt: number) => number = () => 0): {
     setTimer: typeof setTimeout; now: () => number; spend: (ms: number) => void; delays: number[]; runAll: () => void
   } {
     const queue: Array<{ callback: () => void; delay: number }> = []
@@ -265,7 +266,8 @@ describe('bounded stop operation', () => {
       delays,
       runAll: () => {
         for (let timer = queue.shift(); timer; timer = queue.shift()) {
-          time += timer.delay
+          // `lateness` says how much later than asked a timer fires, by the time it was due at.
+          time += timer.delay + lateness(time + timer.delay)
           timer.callback()
         }
       },
@@ -340,6 +342,64 @@ describe('bounded stop operation', () => {
       expect(probe.mock.calls.length).toBeGreaterThanOrEqual(2)
     },
   )
+
+  it.each([
+    // lateness of the last probe timer of each grace time, expected time of SIGKILL, expected time of the whole operation
+    // Too late for its probe (240 ms) to end within the slack: no probe, and the grace time runs to its end.
+    [200, 5_000, 7_000],
+    // Late inside the slack of half a poll interval: the probe runs and passes the deadline by the lateness.
+    [100, 5_100, 7_200],
+  ])(
+    'a probe timer that fires %d ms late does not take the operation past the two grace times plus the poll interval',
+    async (lateMs, killAt, total) => {
+      const PROBE_MS = 240
+      const deadlines: number[] = []
+      // The last probe of a grace time is due so that it ends on the deadline: that timer fires late.
+      const timers = manualTimers((dueAt) => (deadlines.includes(dueAt + PROBE_MS) ? lateMs : 0))
+      const started = timers.now()
+      deadlines.push(started + 5_000)
+      const signals: Array<{ signal: NodeJS.Signals; at: number }> = []
+      const stop = createProcessGroupStop({
+        graceMs: 5_000,
+        setTimer: timers.setTimer,
+        now: timers.now,
+        signal: (signal) => {
+          signals.push({ signal, at: timers.now() - started })
+          if (signal === 'SIGKILL') deadlines.push(timers.now() + killGraceMs(5_000))
+        },
+        probe: () => {
+          timers.spend(PROBE_MS)
+          return 'not_proven_gone'
+        },
+      })
+      stop.start()
+      timers.runAll()
+      await expect(stop.finished).resolves.toBe('survived')
+      expect(signals).toEqual([{ signal: 'SIGTERM', at: 0 }, { signal: 'SIGKILL', at: killAt }])
+      expect(timers.now() - started).toBe(total)
+      expect(total).toBeLessThanOrEqual(5_000 + killGraceMs(5_000) + 250)
+    },
+  )
+
+  it('the first probe of a grace time runs however late its timer fires', async () => {
+    // Every timer fires 3 s late: later than the second grace time is long.
+    const timers = manualTimers(() => 3_000)
+    const probe = vi.fn((): CliProcessGroupState => 'not_proven_gone')
+    const signals: NodeJS.Signals[] = []
+    const stop = createProcessGroupStop({
+      graceMs: 20,
+      setTimer: timers.setTimer,
+      now: timers.now,
+      signal: (signal) => { signals.push(signal) },
+      probe,
+    })
+    stop.start()
+    timers.runAll()
+    await expect(stop.finished).resolves.toBe('survived')
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
+    // One probe after SIGTERM and one after SIGKILL: "survived" is never reported without a probe after SIGKILL.
+    expect(probe).toHaveBeenCalledTimes(2)
+  })
 
   it('a probe that gets slower during the operation adds only its extra time', async () => {
     const timers = manualTimers()
