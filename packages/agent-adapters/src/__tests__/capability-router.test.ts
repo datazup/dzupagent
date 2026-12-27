@@ -172,6 +172,37 @@ describe('CapabilityRouter', () => {
       expect(decision.confidence).toBe(0)
       expect(decision.fallbackProviders).toEqual([])
       expect(decision.reason).toContain('local')
+      expect(decision.refused).toBe(true)
+    })
+
+    it('refuses although an available provider is preferred when nobody qualifies', () => {
+      const task = makeTask({ tags: ['offline'], preferredProvider: 'claude' })
+
+      const decision = router.route(task, ['claude', 'codex'])
+
+      expect(decision).toMatchObject({ provider: 'auto', confidence: 0, fallbackProviders: [], refused: true })
+      expect(decision.reason).toContain('local')
+    })
+
+    it('refuses when only a provider without a profile is available', () => {
+      const decision = router.route(makeTask({ tags: ['offline'] }), ['openrouter'])
+
+      expect(decision).toMatchObject({ provider: 'auto', refused: true })
+    })
+
+    it('does not refuse when nothing is strictly required or somebody qualifies', () => {
+      const decisions = [
+        router.route(makeTask({ tags: ['review'] }), ['codex']),
+        router.route(makeTask({ tags: ['review'] }), ['openrouter']),
+        router.route(makeTask({ tags: ['review'] }), []),
+        router.route(makeTask({ tags: ['offline'] }), ALL_PROVIDERS),
+        router.route(makeTask({ tags: ['offline'], preferredProvider: 'claude' }), ALL_PROVIDERS),
+      ]
+
+      expect(decisions.map((decision) => decision.provider)).toEqual([
+        'codex', 'openrouter', 'auto', 'crush', 'claude',
+      ])
+      for (const decision of decisions) expect(decision).not.toHaveProperty('refused')
     })
 
     it('excludes providers missing a required capability from fallbacks', () => {

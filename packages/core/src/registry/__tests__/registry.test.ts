@@ -7,6 +7,7 @@ import {
 } from '../capability-taxonomy.js'
 import { InMemoryRegistry } from '../in-memory-registry.js'
 import type {
+  DiscoveryQuery,
   RegisterAgentInput,
   RegistryEvent,
 } from '../types.js'
@@ -374,6 +375,115 @@ describe('InMemoryRegistry', () => {
         .map((r) => r.agent.name)
       expect(matchingNames).toContain('v10-agent')
       expect(matchingNames).not.toContain('v2-agent')
+    })
+  })
+
+  describe('discover() leaves out agents without the queried capability', () => {
+    /** Register one agent per entry, all healthy, so that only the capability can exclude one. */
+    async function registryWith(
+      agents: Record<string, Partial<RegisterAgentInput>>,
+    ): Promise<{ registry: InMemoryRegistry; ids: Record<string, string> }> {
+      const registry = new InMemoryRegistry()
+      const ids: Record<string, string> = {}
+      for (const [name, overrides] of Object.entries(agents)) {
+        const agent = await registry.register(makeInput({ name, ...overrides }))
+        await registry.updateHealth(agent.id, { status: 'healthy' })
+        ids[name] = agent.id
+      }
+      return { registry, ids }
+    }
+
+    async function namesFor(registry: InMemoryRegistry, query: DiscoveryQuery): Promise<string[]> {
+      const page = await registry.discover(query)
+      expect(page.total).toBe(page.results.length)
+      return page.results.map((r) => r.agent.name).sort()
+    }
+
+    it('by prefix, with the parent and child matching as before', async () => {
+      const { registry } = await registryWith({
+        child: { capabilities: [makeCapability('code.review.security')] },
+        parent: { capabilities: [makeCapability('code')] },
+        sibling: { capabilities: [makeCapability('code.generate')] },
+        other: { capabilities: [makeCapability('data.analyze')] },
+      })
+
+      expect(await namesFor(registry, { capabilityPrefix: 'code.review' })).toEqual(['child', 'parent'])
+      expect(await namesFor(registry, { capabilityPrefix: 'memory' })).toEqual([])
+    })
+
+    it('by exact name, where a child is not enough', async () => {
+      const { registry } = await registryWith({
+        exact: { capabilities: [makeCapability('code.review')] },
+        child: { capabilities: [makeCapability('code.review.security')] },
+      })
+
+      expect(await namesFor(registry, { capabilityExact: { name: 'code.review' } })).toEqual(['exact'])
+    })
+
+    it('by a version below the minimum, compared as numbers', async () => {
+      const { registry } = await registryWith({
+        old: { capabilities: [makeCapability('code.review', '2.9.9')] },
+        same: { capabilities: [makeCapability('code.review', '3.0.0')] },
+        ten: { capabilities: [makeCapability('code.review', '10.0.0')] },
+        elsewhere: { capabilities: [makeCapability('code.review', '1.0.0'), makeCapability('data.analyze', '9.0.0')] },
+      })
+
+      const capabilityExact = { name: 'code.review', minVersion: '3.0.0' }
+      expect(await namesFor(registry, { capabilityExact })).toEqual(['same', 'ten'])
+      expect(await namesFor(registry, { capabilityExact, capabilityPrefix: 'code' })).toEqual(['same', 'ten'])
+    })
+
+    it('unless both the prefix and the exact capability hold', async () => {
+      const { registry } = await registryWith({
+        both: { capabilities: [makeCapability('code.review'), makeCapability('data.analyze')] },
+        prefixOnly: { capabilities: [makeCapability('code.review')] },
+        exactOnly: { capabilities: [makeCapability('data.analyze')] },
+      })
+
+      expect(await namesFor(registry, {
+        capabilityPrefix: 'code',
+        capabilityExact: { name: 'data.analyze' },
+      })).toEqual(['both'])
+    })
+
+    it('together with the health and the protocol filter', async () => {
+      const { registry, ids } = await registryWith({
+        match: { protocols: ['mcp'] },
+        sick: { protocols: ['mcp'] },
+        otherProtocol: { protocols: ['a2a'] },
+        otherCapability: { protocols: ['mcp'], capabilities: [makeCapability('data.analyze')] },
+      })
+      await registry.updateHealth(ids['sick']!, { status: 'unhealthy' })
+
+      expect(await namesFor(registry, { capabilityPrefix: 'code', healthFilter: ['healthy'] }))
+        .toEqual(['match', 'otherProtocol'])
+      expect(await namesFor(registry, { capabilityPrefix: 'code', protocols: ['mcp'] }))
+        .toEqual(['match', 'sick'])
+    })
+
+    it('from the total and the pages; health still ranks', async () => {
+      const { registry, ids } = await registryWith({
+        second: {},
+        other: { capabilities: [makeCapability('data.analyze')] },
+        first: {},
+      })
+      await registry.updateHealth(ids['second']!, { status: 'degraded' })
+
+      const pages = await Promise.all([0, 1, 2].map((offset) => (
+        registry.discover({ capabilityPrefix: 'code', limit: 1, offset })
+      )))
+
+      expect(pages.map((page) => page.results.map((r) => r.agent.name))).toEqual([['first'], ['second'], []])
+      expect(pages.map((page) => page.total)).toEqual([2, 2, 2])
+    })
+
+    it('but a query without a capability returns what it returned before', async () => {
+      const { registry } = await registryWith({
+        tagged: { capabilities: [makeCapability('code.review', '1.0.0', ['typescript'])] },
+        untagged: {},
+      })
+
+      expect(await namesFor(registry, { tags: ['typescript'] })).toEqual(['tagged', 'untagged'])
     })
   })
 
