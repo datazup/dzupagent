@@ -24,8 +24,8 @@ import {
   type TokenCount,
 } from "../model-facts.js";
 
-export const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
-export const OPENROUTER_LIVE_DEADLINE_MS = 30_000;
+const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
+const OPENROUTER_LIVE_DEADLINE_MS = 30_000;
 
 export type LiveListingFailure =
   | "policy"
