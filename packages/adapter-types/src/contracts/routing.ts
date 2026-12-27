@@ -21,6 +21,8 @@ export interface TaskDescriptor {
   tags: string[];
   budgetConstraint?: "low" | "medium" | "high" | "unlimited" | undefined;
   preferredProvider?: AdapterProviderId | undefined;
+  /** Run on `preferredProvider` or not at all: no other provider may take the task. */
+  strictProvider?: true;
   /**
    * Explicit authorization for the legacy provider-only fallback path.
    * Candidate routing should be preferred when cost/privacy/identity matter.

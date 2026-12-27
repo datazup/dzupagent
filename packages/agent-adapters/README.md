@@ -265,6 +265,10 @@ The bridge maps `prompt`, `worker.dispatch`, `adapter.run`, `adapter.race`,
 `parallel`, and `supervisor` APIs. The optional `validate` port remains
 host-provided so apps can decide whether validation references execute command
 suites, JSON schema checks, policy checks, or app-specific validators.
+A `worker.dispatch` or `adapter.run` step that names a provider is strict: the
+bridge sets `strictProvider: true` on the run, and the step runs on exactly that
+adapter or fails before any adapter starts, with `retryable: false` and the code
+of the refusal.
 Use `runtimeToolReadiness: 'fail_fast'` to reject missing handlers before
 execute/resume/redelivery starts. Adapter bridge results preserve provider
 session refs on successful, failed, and cancelled runtime nodes so resumable

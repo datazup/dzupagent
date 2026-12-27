@@ -19,7 +19,7 @@
  */
 
 import { ForgeError } from "@dzupagent/core/advanced";
-import type { DzupEventBus } from "@dzupagent/core/advanced";
+import type { DzupEventBus, ForgeErrorCode } from "@dzupagent/core/advanced";
 
 import type {
   AdapterExecutionControlAdmission,
@@ -86,6 +86,66 @@ function throwIfRefused(decision: RoutingDecision): void {
   });
 }
 
+/**
+ * Source of every refusal of a strict task. The runtime tool bridge knows such
+ * a refusal by this text (`../pipeline/runtime-tool-bridge.ts`).
+ */
+const STRICT_PROVIDER_SOURCE = "AdapterRegistryRouter.strictProvider";
+
+function strictRefusal(
+  code: ForgeErrorCode,
+  providerId: AdapterProviderId | undefined,
+  message: string
+): ForgeError {
+  return new ForgeError({
+    code,
+    message,
+    recoverable: false,
+    context: { source: STRICT_PROVIDER_SOURCE, providerId },
+  });
+}
+
+/**
+ * Decide a strict task: it runs on the provider it names or on none. The
+ * strategy is asked about that provider alone, so it can refuse it but cannot
+ * prefer another one; `auto` without a refusal leaves the choice to the task.
+ */
+function routeStrict(
+  core: AdapterRegistryCore,
+  strategy: TaskRoutingStrategy,
+  task: TaskDescriptor
+): RoutingDecision & { provider: AdapterProviderId } {
+  const named = task.preferredProvider;
+  if (!named || !core.get(named)) {
+    throw strictRefusal(
+      "REGISTRY_AGENT_NOT_FOUND",
+      named,
+      named
+        ? `Provider "${named}" is not registered and the task may not run on another one`
+        : "The task must run on the provider it names, but it names no provider"
+    );
+  }
+  if (!core.getHealthyProviderIds().includes(named)) {
+    throw strictRefusal(
+      "PROVIDER_UNAVAILABLE",
+      named,
+      `Provider "${named}" is disabled or its circuit breaker is open, and the task may not run on another one`
+    );
+  }
+  const { provider, reason, confidence, refused } = strategy.route(task, [
+    named,
+  ]);
+  if (refused) throw strictRefusal("CAPABILITY_DENIED", named, reason);
+  if (provider !== named && provider !== "auto") {
+    throw strictRefusal(
+      "CAPABILITY_DENIED",
+      named,
+      `Router selected provider "${provider}" for a task that may run only on "${named}": ${reason}`
+    );
+  }
+  return { provider: named, reason, confidence };
+}
+
 export class AdapterRegistryRouter {
   private strategy: TaskRoutingStrategy = new TagBasedRouter();
   private readonly policyConformanceChecker = new PolicyConformanceChecker();
@@ -106,7 +166,12 @@ export class AdapterRegistryRouter {
     adapter: AgentCLIAdapter;
     decision: RoutingDecision;
   } {
-    const healthyIds = this.core.getHealthyProviderIds();
+    const strict = task.strictProvider
+      ? routeStrict(this.core, this.strategy, task)
+      : undefined;
+    const healthyIds = strict
+      ? [strict.provider]
+      : this.core.getHealthyProviderIds();
     if (healthyIds.length === 0) {
       throw new ForgeError({
         code: "ALL_ADAPTERS_EXHAUSTED",
@@ -117,7 +182,7 @@ export class AdapterRegistryRouter {
       });
     }
 
-    const decision = this.strategy.route(task, healthyIds);
+    const decision = strict ?? this.strategy.route(task, healthyIds);
     throwIfRefused(decision);
     const targetId =
       decision.provider === "auto" ? healthyIds[0] : decision.provider;
@@ -158,7 +223,12 @@ export class AdapterRegistryRouter {
     input: AgentInput,
     task: TaskDescriptor
   ): AsyncGenerator<AgentStreamEvent, void, undefined> {
-    const healthyIds = this.core.getHealthyProviderIds();
+    const strict = task.strictProvider
+      ? routeStrict(this.core, this.strategy, task)
+      : undefined;
+    const healthyIds = strict
+      ? [strict.provider]
+      : this.core.getHealthyProviderIds();
     if (healthyIds.length === 0) {
       throw new ForgeError({
         code: "ALL_ADAPTERS_EXHAUSTED",
@@ -167,13 +237,15 @@ export class AdapterRegistryRouter {
       });
     }
 
-    const decision = this.strategy.route(task, healthyIds);
+    const decision = strict ?? this.strategy.route(task, healthyIds);
     throwIfRefused(decision);
-    const ordered = buildFallbackOrder(
-      decision,
-      healthyIds,
-      task.approvedFallbackProviders
-    );
+    const ordered = strict
+      ? [strict.provider]
+      : buildFallbackOrder(
+          decision,
+          healthyIds,
+          task.approvedFallbackProviders
+        );
     const effectiveTimeoutMs = resolveTimeoutMs(
       input,
       this.defaultExecutionTimeoutMs

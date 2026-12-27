@@ -66,6 +66,7 @@ export interface OrchestratorConfig {
 export interface RunOptions {
   tags?: string[] | undefined;
   preferredProvider?: AdapterProviderId | undefined;
+  strictProvider?: true;
   /** Explicit legacy cross-provider fallback authorization. */
   approvedFallbackProviders?: AdapterProviderId[] | undefined;
   signal?: AbortSignal | undefined;
@@ -81,10 +82,7 @@ export interface RunOptions {
   requireApproval?: boolean | undefined;
   /** Approval context metadata forwarded to the approval gate. */
   approvalRunId?: string | undefined;
-  /**
-   * Explicit provider-native session to resume for this run (B2b). Wins over
-   * any registry-tracked provider session.
-   */
+  /** Explicit provider-native session to resume for this run (B2b). Wins over any registry-tracked one. */
   resumeSessionId?: string | undefined;
   /** Per-run policy (overrides default policy if set). */
   policy?: AdapterPolicy | undefined;
