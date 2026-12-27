@@ -82,6 +82,14 @@ describe("ContextAwareRouter", () => {
   });
 
   it.each([
+    ['a negative input that the default output allowance would hide', undefined, -1],
+    ['a negative output allowance that the input would hide', { defaultOutputTokens: -1 }, 100],
+  ])('refuses %s', (_case, config, estimatedInputTokens) => {
+    const decision = new ContextAwareRouter(config).route(makeTask('', { estimatedInputTokens }), ['claude']);
+    expect(decision).toMatchObject({ provider: 'auto', confidence: 0, fallbackProviders: [], refused: true });
+  });
+
+  it.each([
     ['unknown windows', new ContextAwareRouter(), ['pi', 'opencode', 'cline']],
     ['an invalid window', new ContextAwareRouter({ contextWindows: { claude: NaN } }), ['claude']],
     ['no provider at all', new ContextAwareRouter(), []],
