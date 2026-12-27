@@ -64,7 +64,9 @@ describe("Pi model listing", () => {
   it.each([
     ["131.1K", { tokens: 131_100, approximate: true }],
     ["128K", { tokens: 128_000, approximate: true }],
-    ["1.1M", { tokens: 1_100_000, approximate: true }],
+    // Neither product is an integer in floating point.
+    ["16.1K", { tokens: 16_100, approximate: true }],
+    ["4.1M", { tokens: 4_100_000, approximate: true }],
     ["2M", { tokens: 2_000_000, approximate: true }],
     ["999", { tokens: 999 }],
     ["0", undefined],

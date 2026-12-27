@@ -73,7 +73,7 @@ function tokenCell(cell: string | undefined): TokenCount | undefined {
   const match = /^(\d+)(?:(?:\.(\d))?([KM]))?$/u.exec(cell ?? "");
   if (!match) return undefined;
   const [, whole = "", tenth = "0", unit] = match;
-  // Moved on the string: 131.1 * 1000 is not an integer in floating point.
+  // Moved on the string: 16.1 * 1000 is not an integer in floating point.
   const digits = unit
     ? `${whole}${tenth}${"0".repeat(unit === "K" ? 2 : 5)}`
     : whole;

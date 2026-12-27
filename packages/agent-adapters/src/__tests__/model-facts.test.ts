@@ -263,6 +263,7 @@ describe("saved catalog", () => {
   it.each<[string, (catalog: ProviderModelCatalog) => unknown, string]>([
     ["bad JSON", (c) => JSON.stringify(c).slice(1), "syntax"],
     ["a list instead of an object", () => [], "shape"],
+    ["null instead of an object", () => null, "shape"],
     ["another schema", (c) => ({ ...c, schemaVersion: "v2" }), "shape"],
     ["another provider", (c) => ({ ...c, providerId: "codex" }), "provider"],
     [

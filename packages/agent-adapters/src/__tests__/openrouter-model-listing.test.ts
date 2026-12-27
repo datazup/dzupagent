@@ -102,6 +102,7 @@ describe("OpenRouter model listing", () => {
   it.each<[string, unknown, string]>([
     ["bad JSON", "{", "listing:syntax"],
     ["a list at the top", [], "listing:shape"],
+    ["null at the top", null, "listing:shape"],
     ["no data", {}, "listing:shape"],
     ["data that is no list", { data: {} }, "listing:shape"],
     ["an element that is no object", { data: ["m"] }, "listing:shape"],
