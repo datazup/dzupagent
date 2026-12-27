@@ -117,6 +117,19 @@ describe("model facts command without a live read", () => {
     expect((await stat(out)).mode & 0o777).toBe(0o600);
   });
 
+  it("writes in the folder of the target when the path has `..` behind a link", async () => {
+    const real = join(folder, "elsewhere", "records");
+    await mkdir(real, { recursive: true });
+    await mkdir(join(folder, "elsewhere", "deep"));
+    await symlink(join(folder, "elsewhere", "deep"), join(folder, "link"));
+    // Read as text this is <folder>/records, and that folder is not there.
+    const target = `${folder}/link/../records/facts.json`;
+    const result = await run(["--agent", "codex", "--model", "m", "--out", target]);
+    expect(result).toMatchObject({ status: 0, stderr: "" });
+    expect(await readdir(real)).toEqual(["facts.json"]);
+    expect((await readdir(folder)).sort()).toEqual(["elsewhere", "link"]);
+  });
+
   it("reads a saved catalog with its own source and time", async () => {
     const file = await save("catalog.json", JSON.stringify(CATALOG));
     const result = await run(["--agent", "codex", "--model", "made-up-5", "--catalog", file, "--out", out]);

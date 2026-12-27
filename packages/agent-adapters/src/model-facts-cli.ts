@@ -17,7 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { open, rename, rm } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DiscoverableProviderId } from "./model-discovery-types.js";
 import { modelIdentifier } from "./model-discovery-values.js";
@@ -354,7 +354,9 @@ async function readListingFile(file: string): Promise<Uint8Array> {
 
 /** Mode 0600 whatever the umask, complete or not there at all. */
 async function writePrivateFile(target: string, bytes: Uint8Array): Promise<void> {
-  const temporary = join(dirname(target), `.model-facts-${randomUUID()}.tmp`);
+  // Not `join`: it drops `..` as text, but the system takes it behind a link,
+  // so the two files could be in different folders.
+  const temporary = `${dirname(target)}/.model-facts-${randomUUID()}.tmp`;
   try {
     const handle = await open(temporary, "wx", 0o600);
     try {

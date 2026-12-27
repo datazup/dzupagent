@@ -84,6 +84,8 @@ describe("OpenRouter model listing", () => {
     ["1.", undefined],
     ["", undefined],
     [" 1", undefined],
+    ["1\n", undefined],
+    ["0.5\n", undefined],
     [0.000003, undefined],
     [null, undefined],
   ])("turns the price per token %s into %s per million", (price, expected) => {
@@ -91,6 +93,14 @@ describe("OpenRouter model listing", () => {
     const value = read(listing, "m").advertised?.inputUsdPerMillion;
     expect(value).toBe(expected);
     if (value) expect(value).toMatch(/^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$/u);
+  });
+
+  // About 1 ms; quadratic work on this price takes about 20 seconds.
+  it("reads a price with a very long run of zeros in linear time", { timeout: 5_000 }, () => {
+    const zeros = "0".repeat(200_000);
+    const listing = { data: [{ id: "m", pricing: { prompt: `0.000000${zeros}1` } }] };
+    const value = read(listing, "m").advertised?.inputUsdPerMillion;
+    expect(value === `0.${zeros}1`).toBe(true);
   });
 
   it.each(["acme/Swift-1", "acme/swift", "swift-1"])("does not list %s", (model) => {

@@ -108,7 +108,10 @@ function usdPerMillion(perToken: unknown): string | undefined {
   const [whole = "", fraction = ""] = perToken.split(".");
   const moved = fraction.padEnd(6, "0");
   const dollars = `${whole}${moved.slice(0, 6)}`.replace(/^0+(?=[0-9])/u, "");
-  const rest = moved.slice(6).replace(/0+$/u, "");
+  // A loop, because /0+$/ takes quadratic time on zeros before another digit.
+  let end = moved.length;
+  while (end > 6 && moved[end - 1] === "0") end--;
+  const rest = moved.slice(6, end);
   return rest ? `${dollars}.${rest}` : dollars;
 }
 
