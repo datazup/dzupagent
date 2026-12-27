@@ -114,7 +114,7 @@ export class ContextAwareRouter implements TaskRoutingStrategy {
     const inputTokens = this.estimateTaskInputTokens(task);
     const totalTokens = inputTokens + this.defaultOutputTokens;
     if (!Number.isFinite(totalTokens) || totalTokens < 0) {
-      return { provider: "auto", reason: "Invalid context token estimate", fallbackProviders: [], confidence: 0 };
+      return { provider: "auto", reason: "Invalid context token estimate", fallbackProviders: [], confidence: 0, refused: true };
     }
     // Respect explicit preference if available and fits
     if (
@@ -141,6 +141,7 @@ export class ContextAwareRouter implements TaskRoutingStrategy {
         reason: "No adapters available for context-aware routing",
         fallbackProviders: [],
         confidence: 0,
+        refused: true,
       };
     }
 
