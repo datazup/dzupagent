@@ -15,9 +15,9 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import { open, rename, rm } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DiscoverableProviderId } from "./model-discovery-types.js";
 import { modelIdentifier } from "./model-discovery-values.js";
@@ -176,11 +176,27 @@ function parseInvocation(argv: readonly string[]): Invocation {
   if (
     listing.kind === "live" &&
     listing.saveTo !== undefined &&
-    (!isAbsolute(listing.saveTo) || resolve(listing.saveTo) === resolve(out))
+    (!isAbsolute(listing.saveTo) || isSameDestination(listing.saveTo, out))
   ) {
     throw new UsageError("path");
   }
   return { agent, connection, model, out, listing };
+}
+
+/**
+ * The writes follow links on the way to the folder, so the folders are compared
+ * and not the strings. The last part of a path is replaced, never followed.
+ */
+function isSameDestination(one: string, other: string): boolean {
+  if (basename(one) !== basename(other)) return false;
+  try {
+    const left = statSync(dirname(one), { bigint: true });
+    const right = statSync(dirname(other), { bigint: true });
+    return left.dev === right.dev && left.ino === right.ino;
+  } catch {
+    // A folder that is not there refuses the write itself.
+    return resolve(dirname(one)) === resolve(dirname(other));
+  }
 }
 
 function parseFlags(argv: readonly string[]): {

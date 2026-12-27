@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -227,7 +227,39 @@ describe("model facts command refusals", () => {
     expect((await run([...args, "--out", "facts.json"])).stderr).toBe("MODEL_FACTS_USAGE:path\n");
     const same = await run([...LIVE, "--out", out, "--save-listing", join(folder, "x", "..", "facts.json")]);
     expect(same).toMatchObject({ status: 64, stderr: "MODEL_FACTS_USAGE:path\n", calls: NO_CALLS });
+    const missing = join(folder, "none", "facts.json");
+    expect(await run([...LIVE, "--out", missing, "--save-listing", missing])).toMatchObject({
+      status: 64,
+      calls: NO_CALLS,
+    });
     expect(await readdir(folder)).toEqual([]);
+  });
+
+  it("refuses --save-listing on the path of --out through a linked folder", async () => {
+    const real = join(folder, "real");
+    const alias = join(folder, "alias");
+    await mkdir(join(real, "deep"), { recursive: true });
+    await symlink(real, alias);
+    await symlink(join(real, "deep"), join(folder, "deep"));
+    out = join(real, "facts.json");
+    await writeFile(out, "old");
+    // A listing of a wrong form is saved before it is refused.
+    const malformed = async () => new Response('{"models":[]}');
+    for (const [target, saved] of [
+      [out, join(alias, "facts.json")],
+      [join(alias, "facts.json"), out],
+      // The system takes `..` from the folder behind the link.
+      [out, `${folder}/deep/../facts.json`],
+    ] as const) {
+      expect(await run([...LIVE, "--out", target, "--save-listing", saved], malformed)).toEqual({
+        status: 64,
+        stdout: "",
+        stderr: "MODEL_FACTS_USAGE:path\n",
+        calls: NO_CALLS,
+      });
+      expect(await readFile(out, "utf8")).toBe("old");
+    }
+    expect((await run([...LIVE, "--out", out, "--save-listing", join(folder, "facts.json")])).status).toBe(0);
   });
 
   const catalogText = JSON.stringify(CATALOG);
