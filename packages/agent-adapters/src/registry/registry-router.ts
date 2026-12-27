@@ -76,6 +76,16 @@ function isProviderRawStreamEvent(
   return event.type === "adapter:provider_raw";
 }
 
+/** A refusal ends the request here: no provider is chosen, started or recorded. */
+function throwIfRefused(decision: RoutingDecision): void {
+  if (!decision.refused) return;
+  throw new ForgeError({
+    code: "CAPABILITY_DENIED",
+    message: decision.reason,
+    recoverable: false,
+  });
+}
+
 export class AdapterRegistryRouter {
   private strategy: TaskRoutingStrategy = new TagBasedRouter();
   private readonly policyConformanceChecker = new PolicyConformanceChecker();
@@ -108,6 +118,7 @@ export class AdapterRegistryRouter {
     }
 
     const decision = this.strategy.route(task, healthyIds);
+    throwIfRefused(decision);
     const targetId =
       decision.provider === "auto" ? healthyIds[0] : decision.provider;
     const adapter =
@@ -157,6 +168,7 @@ export class AdapterRegistryRouter {
     }
 
     const decision = this.strategy.route(task, healthyIds);
+    throwIfRefused(decision);
     const ordered = buildFallbackOrder(
       decision,
       healthyIds,

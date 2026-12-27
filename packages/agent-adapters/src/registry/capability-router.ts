@@ -252,6 +252,37 @@ export class CapabilityRouter implements TaskRoutingStrategy {
 
   /** Route a task to the best available provider based on capability scoring */
   route(task: TaskDescriptor, availableProviders: AdapterProviderId[]): RoutingDecision {
+    // Determine required capability tags from task tags
+    const requiredTags = new Set<ProviderCapabilityTag>()
+    const preferredTags = new Set<ProviderCapabilityTag>()
+
+    for (const tag of task.tags) {
+      const mapped = this.tagMappings.get(tag.toLowerCase())
+      if (mapped) {
+        for (const capTag of mapped) {
+          if (REQUIRED_TAGS.has(capTag)) {
+            requiredTags.add(capTag)
+          } else {
+            preferredTags.add(capTag)
+          }
+        }
+      }
+    }
+
+    // Nobody has the required capabilities: refuse, also with a preference.
+    if (
+      requiredTags.size > 0 &&
+      !availableProviders.some((id) => meetsRequirements(this.capabilities.get(id), requiredTags))
+    ) {
+      return {
+        provider: 'auto',
+        reason: `No available provider has the required capabilities: ${[...requiredTags].join(', ')}`,
+        fallbackProviders: [],
+        confidence: 0,
+        refused: true,
+      }
+    }
+
     // Respect explicit preference if available
     if (task.preferredProvider && availableProviders.includes(task.preferredProvider)) {
       return {
@@ -268,23 +299,6 @@ export class CapabilityRouter implements TaskRoutingStrategy {
         reason: 'No adapters available for capability-based routing',
         fallbackProviders: [],
         confidence: 0,
-      }
-    }
-
-    // Determine required capability tags from task tags
-    const requiredTags = new Set<ProviderCapabilityTag>()
-    const preferredTags = new Set<ProviderCapabilityTag>()
-
-    for (const tag of task.tags) {
-      const mapped = this.tagMappings.get(tag.toLowerCase())
-      if (mapped) {
-        for (const capTag of mapped) {
-          if (REQUIRED_TAGS.has(capTag)) {
-            requiredTags.add(capTag)
-          } else {
-            preferredTags.add(capTag)
-          }
-        }
       }
     }
 
@@ -311,14 +325,7 @@ export class CapabilityRouter implements TaskRoutingStrategy {
 
       // Required tags are hard requirements: a provider missing any of them
       // is ineligible rather than merely penalised.
-      let meetsRequirements = true
-      for (const reqTag of requiredTags) {
-        if (!cap.capabilities.has(reqTag)) {
-          meetsRequirements = false
-          break
-        }
-      }
-      if (!meetsRequirements) continue
+      if (!meetsRequirements(cap, requiredTags)) continue
 
       let score = 0
       const reasons: string[] = []
@@ -364,15 +371,6 @@ export class CapabilityRouter implements TaskRoutingStrategy {
       }
 
       scored.push({ provider: providerId, score, reasons })
-    }
-
-    if (scored.length === 0) {
-      return {
-        provider: 'auto',
-        reason: `No available provider has the required capabilities: ${[...requiredTags].join(', ')}`,
-        fallbackProviders: [],
-        confidence: 0,
-      }
     }
 
     // Sort by score descending; break ties by provider id so the decision
@@ -429,6 +427,14 @@ export class CapabilityRouter implements TaskRoutingStrategy {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** A provider without a profile cannot prove that it has a required capability. */
+function meetsRequirements(
+  profile: ProviderCapability | undefined,
+  requiredTags: ReadonlySet<ProviderCapabilityTag>,
+): boolean {
+  return [...requiredTags].every((tag) => profile?.capabilities.has(tag) === true)
+}
 
 /** Merge partial capability updates into an existing profile */
 function mergeCapability(

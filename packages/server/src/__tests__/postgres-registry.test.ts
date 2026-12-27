@@ -12,7 +12,7 @@ import {
   InMemoryRegistryStore,
   type AgentRow,
 } from '../persistence/postgres-registry.js'
-import type { ForgeCapability, RegisterAgentInput, RegistryEvent, AgentHealth, DzupEventBus } from '@dzupagent/core'
+import type { DiscoveryQuery, ForgeCapability, RegisterAgentInput, RegistryEvent, AgentHealth, DzupEventBus } from '@dzupagent/core'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -398,15 +398,14 @@ describe('PostgresRegistry — discover()', () => {
     expect(page.total).toBe(2)
   })
 
-  it('scores capability prefix matches higher than non-matches', async () => {
+  it('returns only capability prefix matches', async () => {
     const reg = new PostgresRegistry()
     await reg.register(makeInput({ name: 'code', capabilities: [cap('code.review')] }))
     await reg.register(makeInput({ name: 'data', capabilities: [cap('data.export')] }))
 
     const page = await reg.discover({ capabilityPrefix: 'code.' })
 
-    // Matching agent is ranked first (higher capabilityScore)
-    expect(page.results[0]!.agent.name).toBe('code')
+    expect(page.results.map((r) => r.agent.name)).toEqual(['code'])
     expect(page.results[0]!.scoreBreakdown.capabilityScore).toBe(1)
   })
 
@@ -449,15 +448,15 @@ describe('PostgresRegistry — discover()', () => {
 
   it('sorts results by matchScore descending', async () => {
     const reg = new PostgresRegistry()
-    await reg.register(makeInput({ name: 'match', capabilities: [cap('code.review')] }))
-    const noMatch = await reg.register(makeInput({ name: 'nomatch', capabilities: [cap('other')] }))
+    const low = await reg.register(makeInput({ name: 'low', capabilities: [cap('code.review')] }))
+    await reg.register(makeInput({ name: 'high', capabilities: [cap('code.review')] }))
 
-    // Mark "nomatch" as unhealthy so it scores lower
-    await reg.updateHealth(noMatch.id, { status: 'unhealthy' })
+    // Both have the capability; the unhealthy one, registered first, scores lower
+    await reg.updateHealth(low.id, { status: 'unhealthy' })
 
     const page = await reg.discover({ capabilityPrefix: 'code.' })
 
-    expect(page.results[0]!.agent.name).toBe('match')
+    expect(page.results.map((r) => r.agent.name)).toEqual(['high', 'low'])
   })
 
   it('applies limit and offset', async () => {
@@ -490,6 +489,126 @@ describe('PostgresRegistry — discover()', () => {
     const page = await reg.discover({ slaFilter: { maxLatencyMs: 500 } })
 
     expect(page.results[0]!.scoreBreakdown.slaScore).toBe(1)
+  })
+})
+
+describe('PostgresRegistry — discover() leaves out agents without the queried capability', () => {
+  const versioned = (name: string, version: string): ForgeCapability => ({ ...cap(name), version })
+
+  /** Register one agent per entry, all healthy, so that only the capability can exclude one. */
+  async function registryWith(
+    agents: Record<string, Partial<RegisterAgentInput>>,
+  ): Promise<{ reg: PostgresRegistry; ids: Record<string, string> }> {
+    const reg = new PostgresRegistry()
+    const ids: Record<string, string> = {}
+    for (const [name, overrides] of Object.entries(agents)) {
+      const agent = await reg.register(makeInput({ name, ...overrides }))
+      await reg.updateHealth(agent.id, { status: 'healthy' })
+      ids[name] = agent.id
+    }
+    return { reg, ids }
+  }
+
+  async function namesFor(reg: PostgresRegistry, query: DiscoveryQuery): Promise<string[]> {
+    const page = await reg.discover(query)
+    expect(page.total).toBe(page.results.length)
+    return page.results.map((r) => r.agent.name).sort()
+  }
+
+  it('by prefix', async () => {
+    const { reg } = await registryWith({
+      child: { capabilities: [cap('code.review.security')] },
+      other: { capabilities: [cap('data.export')] },
+    })
+
+    expect(await namesFor(reg, { capabilityPrefix: 'code.review' })).toEqual(['child'])
+    expect(await namesFor(reg, { capabilityPrefix: 'memory' })).toEqual([])
+  })
+
+  it('by exact name, where a longer name is not enough', async () => {
+    const { reg } = await registryWith({
+      exact: { capabilities: [cap('code.review')] },
+      longer: { capabilities: [cap('code.review.v2')] },
+    })
+
+    expect(await namesFor(reg, { capabilityExact: { name: 'code.review' } })).toEqual(['exact'])
+  })
+
+  it('by a version below the minimum, compared as numbers', async () => {
+    const { reg } = await registryWith({
+      old: { capabilities: [versioned('code.review', '2.9.9')] },
+      same: { capabilities: [versioned('code.review', '3.0.0')] },
+      ten: { capabilities: [versioned('code.review', '10.0.0')] },
+      elsewhere: { capabilities: [versioned('code.review', '1.0.0'), versioned('data.export', '9.0.0')] },
+    })
+
+    const capabilityExact = { name: 'code.review', minVersion: '3.0.0' }
+    expect(await namesFor(reg, { capabilityExact })).toEqual(['same', 'ten'])
+    expect(await namesFor(reg, { capabilityExact, capabilityPrefix: 'code' })).toEqual(['same', 'ten'])
+  })
+
+  it('by a minimum version when the stored row has no version', async () => {
+    const store = new InMemoryRegistryStore()
+    const unversioned = { name: 'code.review', description: 'from an unchecked request' } as ForgeCapability
+    await store.insert(makeRow({ id: 'unversioned', capabilities: [unversioned] }))
+    await store.insert(makeRow({ id: 'versioned', name: 'versioned' }))
+    const reg = new PostgresRegistry({ store })
+
+    expect(await namesFor(reg, { capabilityExact: { name: 'code.review', minVersion: '1.0.0' } }))
+      .toEqual(['versioned'])
+  })
+
+  it('unless both the prefix and the exact capability hold', async () => {
+    const { reg } = await registryWith({
+      both: { capabilities: [cap('code.review'), cap('data.export')] },
+      prefixOnly: { capabilities: [cap('code.review')] },
+      exactOnly: { capabilities: [cap('data.export')] },
+    })
+
+    expect(await namesFor(reg, {
+      capabilityPrefix: 'code',
+      capabilityExact: { name: 'data.export' },
+    })).toEqual(['both'])
+  })
+
+  it('together with the health and the protocol filter', async () => {
+    const { reg, ids } = await registryWith({
+      match: { protocols: ['mcp'] },
+      sick: { protocols: ['mcp'] },
+      otherProtocol: { protocols: ['a2a'] },
+      otherCapability: { protocols: ['mcp'], capabilities: [cap('data.export')] },
+    })
+    await reg.updateHealth(ids['sick']!, { status: 'unhealthy' })
+
+    expect(await namesFor(reg, { capabilityPrefix: 'code', healthFilter: ['healthy'] }))
+      .toEqual(['match', 'otherProtocol'])
+    expect(await namesFor(reg, { capabilityPrefix: 'code', protocols: ['mcp'] }))
+      .toEqual(['match', 'sick'])
+  })
+
+  it('from the total and the pages; health still ranks', async () => {
+    const { reg, ids } = await registryWith({
+      second: {},
+      other: { capabilities: [cap('data.export')] },
+      first: {},
+    })
+    await reg.updateHealth(ids['second']!, { status: 'degraded' })
+
+    const pages = await Promise.all([0, 1, 2].map((offset) => (
+      reg.discover({ capabilityPrefix: 'code', limit: 1, offset })
+    )))
+
+    expect(pages.map((page) => page.results.map((r) => r.agent.name))).toEqual([['first'], ['second'], []])
+    expect(pages.map((page) => page.total)).toEqual([2, 2, 2])
+  })
+
+  it('but a query without a capability returns what it returned before', async () => {
+    const { reg } = await registryWith({
+      tagged: { capabilities: [cap('code.review', ['typescript'])] },
+      untagged: {},
+    })
+
+    expect(await namesFor(reg, { tags: ['typescript'] })).toEqual(['tagged', 'untagged'])
   })
 })
 

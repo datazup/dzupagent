@@ -9,7 +9,7 @@ import { ForgeError } from '@dzupagent/core/events'
 import type { DzupEventBus, DzupEvent } from '@dzupagent/core/events'
 import type { AgentHealth, AgentRegistry, DeregistrationReason, DiscoveryQuery, DiscoveryResult, DiscoveryResultPage, RegisterAgentInput, RegisteredAgent, RegistryEvent, RegistryStats, RegistrySubscriptionFilter } from '@dzupagent/core/pipeline'
 
-import { isUnfilteredQuery, scoreAgent } from './postgres-registry-capabilities.js'
+import { hasQueriedCapabilities, isUnfilteredQuery, scoreAgent } from './postgres-registry-capabilities.js'
 import { InMemoryRegistryStore, agentToRow, cloneRecord, generateId, rowToAgent } from './postgres-registry-queries.js'
 import type { AgentRow, PostgresRegistryConfig, RegistryStore, Subscription } from './postgres-registry-types.js'
 
@@ -146,6 +146,9 @@ export class PostgresRegistry implements AgentRegistry {
         const hasProtocol = query.protocols.some((p) => agent.protocols.includes(p))
         if (!hasProtocol) continue
       }
+
+      // Capability filter: health, tags and SLA cannot make up for a missing one
+      if (!hasQueriedCapabilities(agent, query)) continue
 
       const breakdown = scoreAgent(agent, query)
       const matchScore =

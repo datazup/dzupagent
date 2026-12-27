@@ -8,6 +8,7 @@
 import type { CapabilityMatcher } from './capability-matcher.js'
 import {
   computeMatchScore,
+  hasQueriedCapabilities,
   isUnfilteredQuery,
   scoreAgent,
 } from './in-memory-registry-scoring.js'
@@ -45,6 +46,9 @@ export function discoverAgents(
       const hasProtocol = query.protocols.some((p) => agent.protocols.includes(p))
       if (!hasProtocol) continue
     }
+
+    // Capability filter: health, tags and SLA cannot make up for a missing one
+    if (!hasQueriedCapabilities(matcher, agent, query)) continue
 
     const breakdown = scoreAgent(matcher, agent, query)
     const matchScore = computeMatchScore(breakdown)

@@ -5,7 +5,11 @@ import {
   ContextInjectionMiddleware,
 } from "../context/context-aware-router.js";
 import type { ContextInjection } from "../context/context-aware-router.js";
-import type { AgentInput, TaskDescriptor } from "../types.js";
+import type {
+  AdapterProviderId,
+  AgentInput,
+  TaskDescriptor,
+} from "../types.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -74,7 +78,33 @@ describe("ContextAwareRouter", () => {
   it.each([NaN, Infinity, -Infinity, -1])('refuses invalid context estimate %s with finite confidence', (estimatedInputTokens) => {
     const router = new ContextAwareRouter({ defaultOutputTokens: 0 });
     const decision = router.route(makeTask('', { estimatedInputTokens, preferredProvider: 'claude' }), ['claude']);
-    expect(decision).toMatchObject({ provider: 'auto', confidence: 0, fallbackProviders: [] });
+    expect(decision).toMatchObject({ provider: 'auto', confidence: 0, fallbackProviders: [], refused: true });
+  });
+
+  it.each([
+    ['a negative input that the default output allowance would hide', undefined, -1],
+    ['a negative output allowance that the input would hide', { defaultOutputTokens: -1 }, 100],
+  ])('refuses %s', (_case, config, estimatedInputTokens) => {
+    const decision = new ContextAwareRouter(config).route(makeTask('', { estimatedInputTokens }), ['claude']);
+    expect(decision).toMatchObject({ provider: 'auto', confidence: 0, fallbackProviders: [], refused: true });
+  });
+
+  it.each([
+    ['unknown windows', new ContextAwareRouter(), ['pi', 'opencode', 'cline']],
+    ['an invalid window', new ContextAwareRouter({ contextWindows: { claude: NaN } }), ['claude']],
+    ['no provider at all', new ContextAwareRouter(), []],
+  ] as Array<[string, ContextAwareRouter, AdapterProviderId[]]>)('refuses with %s', (_case, refusing, available) => {
+    const decision = refusing.route(makeTask('hello'), available);
+    expect(decision).toMatchObject({ provider: 'auto', confidence: 0, fallbackProviders: [], refused: true });
+  });
+
+  it('does not refuse when a window is known, also when it is too small', () => {
+    const contextRouter = new ContextAwareRouter();
+    const fits = contextRouter.route(makeTask('hello'), ['pi', 'codex']);
+    const tooSmall = contextRouter.route(makeTask('', { estimatedInputTokens: 2_000_000 }), ['codex']);
+    expect([fits.provider, tooSmall.provider]).toEqual(['codex', 'codex']);
+    expect(fits).not.toHaveProperty('refused');
+    expect(tooSmall).not.toHaveProperty('refused');
   });
 
   let router: ContextAwareRouter;

@@ -399,6 +399,17 @@ export class CompositeRouter implements TaskRoutingStrategy {
 
     for (const { strategy, weight } of this.strategies) {
       const decision = strategy.route(task, availableProviders);
+      // A refusal by a strategy with a weight above zero is the refusal of the
+      // whole router: the other votes cannot overrule it.
+      if (weight > 0 && decision.refused) {
+        return {
+          provider: "auto",
+          reason: `Composite routing — ${strategy.name} refused: ${decision.reason}`,
+          fallbackProviders: [],
+          confidence: 0,
+          refused: true,
+        };
+      }
       const key = decision.provider;
       const current = scores.get(key) ?? 0;
       scores.set(key, current + decision.confidence * weight);

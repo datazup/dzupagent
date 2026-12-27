@@ -4,6 +4,7 @@
  * Capability/tag/health/SLA scoring helpers used during discovery queries.
  */
 
+import { compareSemver } from '@dzupagent/core/pipeline'
 import type { AgentHealthStatus, DiscoveryQuery, RegisteredAgent, ScoreBreakdown } from '@dzupagent/core/pipeline'
 
 export function isUnfilteredQuery(query: DiscoveryQuery): boolean {
@@ -23,6 +24,24 @@ export function healthScore(status: AgentHealthStatus): number {
     case 'unhealthy': return 0.1
     case 'unknown': return 0.3
   }
+}
+
+/**
+ * Check that an agent has what the query names: a capability under
+ * `capabilityPrefix` and the one of `capabilityExact` in at least `minVersion`.
+ * When both are named both must hold, not necessarily by the same capability.
+ */
+export function hasQueriedCapabilities(agent: RegisteredAgent, query: DiscoveryQuery): boolean {
+  const { capabilityPrefix: prefix, capabilityExact: exact } = query
+  if (prefix && !agent.capabilities.some((cap) => cap.name.startsWith(prefix))) return false
+  return !exact || agent.capabilities.some(
+    (cap) => cap.name === exact.name && (!exact.minVersion || isAtLeast(cap.version, exact.minVersion)),
+  )
+}
+
+/** Stored rows are not checked on the way in: one without a version proves nothing. */
+function isAtLeast(version: string | undefined, minVersion: string): boolean {
+  return typeof version === 'string' && compareSemver(version, minVersion) >= 0
 }
 
 export function scoreAgent(agent: RegisteredAgent, query: DiscoveryQuery): ScoreBreakdown {

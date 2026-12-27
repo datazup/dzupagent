@@ -74,6 +74,7 @@ The registry subsystem provides:
   - Discovery scoring primitives:
     - `isUnfilteredQuery`
     - `healthScore`
+    - `hasQueriedCapabilities`
     - `scoreAgent`
     - `computeMatchScore`
 - `in-memory-registry-types.ts`
@@ -111,6 +112,10 @@ The registry subsystem provides:
 - Pre-scoring filters:
   - `healthFilter` against `agent.health.status`
   - `protocols` against `agent.protocols`
+  - `hasQueriedCapabilities`: an agent without the named capability is left out, whatever its health, tags or SLA
+    - `capabilityPrefix` needs a capability that `CapabilityMatcher.match` relates to it (parent or child)
+    - `capabilityExact` needs a capability of that name, in at least `minVersion` when given (`compareSemver`, numeric parts only)
+    - when both are given both must hold, not necessarily by the same capability
 - Scoring:
   - `capabilityScore`
     - prefix matching uses `CapabilityMatcher.match`

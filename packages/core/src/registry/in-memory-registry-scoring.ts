@@ -41,6 +41,30 @@ export function healthScore(status: AgentHealthStatus): number {
   }
 }
 
+/**
+ * Check that an agent has what the query names: a capability under
+ * `capabilityPrefix` and the one of `capabilityExact` in at least `minVersion`.
+ * When both are named both must hold, not necessarily by the same capability.
+ */
+export function hasQueriedCapabilities(
+  matcher: CapabilityMatcher,
+  agent: RegisteredAgent,
+  query: DiscoveryQuery,
+): boolean {
+  const { capabilityPrefix: prefix, capabilityExact: exact } = query
+  if (prefix && !agent.capabilities.some((cap) => matcher.match(prefix, cap.name) > 0)) {
+    return false
+  }
+  return (
+    !exact ||
+    agent.capabilities.some(
+      (cap) =>
+        cap.name === exact.name &&
+        (!exact.minVersion || compareSemver(cap.version, exact.minVersion) >= 0),
+    )
+  )
+}
+
 /** Score an agent against a discovery query. */
 export function scoreAgent(
   matcher: CapabilityMatcher,

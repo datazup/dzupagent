@@ -550,6 +550,74 @@ describe("CompositeRouter", () => {
     // Confidence: (0.5*0.5 + 0.5*0.5) / (0.5+0.5) = 0.5
     expect(decision.confidence).toBe(0.5);
   });
+
+  describe("when a strategy refuses", () => {
+    const strategy = (
+      name: string,
+      decision: RoutingDecision
+    ): TaskRoutingStrategy => ({ name, route: () => decision });
+    const vote = strategy("vote", {
+      provider: "claude",
+      reason: "sure",
+      confidence: 1,
+    });
+    const refusal = strategy("strict", {
+      provider: "auto",
+      reason: "nobody can do this",
+      fallbackProviders: ["codex"],
+      confidence: 0,
+      refused: true,
+    });
+    const refusedDecision = {
+      provider: "auto",
+      fallbackProviders: [],
+      confidence: 0,
+      refused: true,
+      reason: expect.stringContaining("strict refused: nobody can do this"),
+    };
+
+    it.each([
+      ["before a confident vote", [refusal, vote]],
+      ["after a confident vote", [vote, refusal]],
+    ])("refuses %s", (_order, [first, second]) => {
+      const composite = new CompositeRouter([
+        { strategy: first!, weight: first === vote ? 1 : 0.01 },
+        { strategy: second!, weight: second === vote ? 1 : 0.01 },
+      ]);
+      expect(composite.route(makeTask(), ["claude", "codex"])).toEqual(
+        refusedDecision
+      );
+    });
+
+    it("refuses through a nested composite", () => {
+      const inner = new CompositeRouter([
+        { strategy: vote, weight: 1 },
+        { strategy: refusal, weight: 1 },
+      ]);
+      const outer = new CompositeRouter([
+        { strategy: vote, weight: 1 },
+        { strategy: inner, weight: 0.5 },
+      ]);
+      expect(outer.route(makeTask(), ["claude", "codex"])).toEqual(
+        refusedDecision
+      );
+    });
+
+    it("does not refuse for a strategy with weight zero", () => {
+      const beside = new CompositeRouter([
+        { strategy: refusal, weight: 0 },
+        { strategy: vote, weight: 1 },
+      ]).route(makeTask(), ["claude", "codex"]);
+      const alone = new CompositeRouter([
+        { strategy: refusal, weight: 0 },
+      ]).route(makeTask(), ["claude", "codex"]);
+
+      expect(beside.provider).toBe("claude");
+      expect(beside).not.toHaveProperty("refused");
+      expect(alone).toMatchObject({ provider: "auto", confidence: 0 });
+      expect(alone).not.toHaveProperty("refused");
+    });
+  });
 });
 
 describe("resolveTaskTenantId", () => {

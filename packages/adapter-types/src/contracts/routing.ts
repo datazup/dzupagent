@@ -65,6 +65,12 @@ export interface RoutingDecision {
   reason: string;
   fallbackProviders?: AdapterProviderId[] | undefined;
   confidence: number;
+  /**
+   * Present when no available provider may take the task; `reason` says why.
+   * The caller must not start a provider. Without it, `provider: "auto"` means
+   * the router has no preference and the caller may choose.
+   */
+  refused?: true;
 }
 
 /** Pluggable strategy for routing tasks to adapters */
