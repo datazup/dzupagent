@@ -270,7 +270,10 @@ export class CapabilityRouter implements TaskRoutingStrategy {
     }
 
     // Nobody has the required capabilities: refuse, also with a preference.
-    if (requiredTags.size > 0 && !availableProviders.some((id) => this.meetsRequirements(id, requiredTags))) {
+    if (
+      requiredTags.size > 0 &&
+      !availableProviders.some((id) => meetsRequirements(this.capabilities.get(id), requiredTags))
+    ) {
       return {
         provider: 'auto',
         reason: `No available provider has the required capabilities: ${[...requiredTags].join(', ')}`,
@@ -322,7 +325,7 @@ export class CapabilityRouter implements TaskRoutingStrategy {
 
       // Required tags are hard requirements: a provider missing any of them
       // is ineligible rather than merely penalised.
-      if (!this.meetsRequirements(providerId, requiredTags)) continue
+      if (!meetsRequirements(cap, requiredTags)) continue
 
       let score = 0
       const reasons: string[] = []
@@ -390,15 +393,6 @@ export class CapabilityRouter implements TaskRoutingStrategy {
     }
   }
 
-  /** A provider without a profile cannot prove that it has a required capability. */
-  private meetsRequirements(
-    providerId: AdapterProviderId,
-    requiredTags: ReadonlySet<ProviderCapabilityTag>,
-  ): boolean {
-    const capabilities = this.capabilities.get(providerId)?.capabilities
-    return [...requiredTags].every((tag) => capabilities?.has(tag) === true)
-  }
-
   /** Get the capability profile for a provider */
   getCapabilities(providerId: AdapterProviderId): ProviderCapability {
     const cap = this.capabilities.get(providerId)
@@ -433,6 +427,14 @@ export class CapabilityRouter implements TaskRoutingStrategy {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** A provider without a profile cannot prove that it has a required capability. */
+function meetsRequirements(
+  profile: ProviderCapability | undefined,
+  requiredTags: ReadonlySet<ProviderCapabilityTag>,
+): boolean {
+  return [...requiredTags].every((tag) => profile?.capabilities.has(tag) === true)
+}
 
 /** Merge partial capability updates into an existing profile */
 function mergeCapability(

@@ -367,8 +367,7 @@ export interface WeightedStrategy {
  * Combines multiple routing strategies with weights.
  *
  * Each strategy votes for a provider. The provider with the highest
- * weighted confidence score wins. A refusal by a strategy with a weight above
- * zero is the refusal of the whole router.
+ * weighted confidence score wins.
  */
 export class CompositeRouter implements TaskRoutingStrategy {
   readonly name = "composite";
@@ -400,7 +399,8 @@ export class CompositeRouter implements TaskRoutingStrategy {
 
     for (const { strategy, weight } of this.strategies) {
       const decision = strategy.route(task, availableProviders);
-      // The other votes cannot overrule a refusal; weight zero has no say.
+      // A refusal by a strategy with a weight above zero is the refusal of the
+      // whole router: the other votes cannot overrule it.
       if (weight > 0 && decision.refused) {
         return {
           provider: "auto",
