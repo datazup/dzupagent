@@ -32,7 +32,7 @@ export function formatFleetNode(
       lines.push(`${indent}- worker.dispatch:`);
       pushCommon(lines, node, indentLevel + 2);
       lines.push(`${childIndent}dispatchId: ${node.dispatchId}`);
-      lines.push(`${childIndent}provider: ${node.provider}`);
+      lines.push(`${childIndent}provider: ${quote(node.provider)}`);
       if (node.model) lines.push(`${childIndent}model: ${node.model}`);
       if (node.systemPrompt)
         pushTextField(

@@ -1,3 +1,4 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { AdapterParallelNode } from "../types.js";
 import {
   type ParseContext,
@@ -6,16 +7,6 @@ import {
   parseCommonNodeFields,
 } from "./shared.js";
 
-type ParallelProvider = AdapterParallelNode["providers"][number];
-
-const ADAPTER_PROVIDERS = new Set<ParallelProvider>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const MERGE_MODES = new Set<NonNullable<AdapterParallelNode["merge"]>>([
   "first-wins",
   "all",
@@ -41,21 +32,18 @@ export function parseAdapterParallel(
   if (
     !Array.isArray(obj.providers) ||
     obj.providers.length < 2 ||
-    !obj.providers.every(
-      (v): v is ParallelProvider =>
-        typeof v === "string" && ADAPTER_PROVIDERS.has(v as ParallelProvider)
-    )
+    !obj.providers.every(isProviderId)
   ) {
     ctx.errors.push({
       code: "WRONG_FIELD_TYPE",
-      message: `adapter.parallel.providers must be an array of at least 2 providers from ${[
-        ...ADAPTER_PROVIDERS,
-      ].join("|")}, received ${describeJsType(obj.providers)}`,
+      message: `adapter.parallel.providers must be an array of at least 2 provider ids (each a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+        obj.providers
+      )}`,
       pointer: joinPointer(pointer, "providers"),
     });
     return null;
   }
-  const providers = obj.providers as ParallelProvider[];
+  const providers: string[] = obj.providers;
 
   const instructions = obj.instructions;
   if (typeof instructions !== "string" || instructions.length === 0) {

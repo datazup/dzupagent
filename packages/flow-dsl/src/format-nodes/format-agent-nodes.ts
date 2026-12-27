@@ -119,7 +119,8 @@ export function formatAgentNode(
     case "adapter.run":
       lines.push(`${indent}- adapter.run:`);
       pushCommon(lines, node, indentLevel + 2);
-      if (node.provider) lines.push(`${childIndent}provider: ${node.provider}`);
+      if (node.provider)
+        lines.push(`${childIndent}provider: ${quote(node.provider)}`);
       if (node.tags && node.tags.length > 0) {
         lines.push(`${childIndent}tags: [${node.tags.map(quote).join(", ")}]`);
       }

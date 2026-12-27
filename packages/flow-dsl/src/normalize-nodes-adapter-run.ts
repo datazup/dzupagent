@@ -5,13 +5,13 @@
  * the `reportUnsupportedFields` guard, normalize the common base, and emit
  * diagnostics for shape problems. An `adapter.run` node hands a single routed
  * in-process agent-adapter call to the runtime — the adapter is selected by an
- * explicit `provider` or by capability `tags` (exactly one is required). Unlike
+ * explicit `provider` or by capability `tags` (at least one is required). Unlike
  * `worker.dispatch`, no field defaults are injected at normalize time:
  * `promptPrep` (auto) and `idempotency` (idempotent) are runtime defaults, so
  * omitting them stays omitted and the DSL round-trip is lossless.
  */
 
-import type { AdapterRunNode } from "@dzupagent/flow-ast";
+import { isProviderId, type AdapterRunNode } from "@dzupagent/flow-ast";
 
 import { DSL_ERROR } from "./errors.js";
 import {
@@ -38,18 +38,6 @@ const ADAPTER_RUN_KEYS = new Set<string>([
   "output",
 ]);
 
-const VALID_PROVIDERS = new Set<NonNullable<AdapterRunNode["provider"]>>([
-  "claude",
-  "codex",
-  "gemini",
-  "openai",
-  "openrouter",
-  "openrouter-crush",
-  "qwen",
-  "goose",
-  "crush",
-]);
-
 const VALID_REASONING = new Set<NonNullable<AdapterRunNode["reasoning"]>>([
   "low",
   "medium",
@@ -60,15 +48,6 @@ const VALID_PROMPT_PREP = new Set<NonNullable<AdapterRunNode["promptPrep"]>>([
   "auto",
   "raw",
 ]);
-
-function isAdapterProvider(
-  value: unknown
-): value is NonNullable<AdapterRunNode["provider"]> {
-  return (
-    typeof value === "string" &&
-    VALID_PROVIDERS.has(value as NonNullable<AdapterRunNode["provider"]>)
-  );
-}
 
 export function normalizeAdapterRun(
   raw: Record<string, unknown>,
@@ -106,20 +85,19 @@ export function normalizeAdapterRun(
     output,
   };
 
-  // Routing: exactly one of provider / tags is required.
+  // Routing: at least one of provider / tags is required.
   const hasProvider = raw.provider !== undefined;
   const hasTags = raw.tags !== undefined;
 
   if (hasProvider) {
-    if (isAdapterProvider(raw.provider)) {
+    if (isProviderId(raw.provider)) {
       node.provider = raw.provider;
     } else {
       diagnostics.push({
         phase: "normalize",
         code: DSL_ERROR.INVALID_ENUM_VALUE,
-        message: `adapter.run.provider must be one of ${[
-          ...VALID_PROVIDERS,
-        ].join("|")}`,
+        message:
+          "adapter.run.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters)",
         path: `${path}.provider`,
       });
     }

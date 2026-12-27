@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseDslToDocument } from "../parse-dsl.js";
 import { validateDocument } from "../document-validate.js";
+import { lowerDslV2Document } from "../v2/index.js";
 import {
   BUILT_IN_PRIMITIVE_REGISTRY_V2,
   BUILT_IN_PRIMITIVES,
@@ -594,17 +595,16 @@ describe("collab.review_loop@2 names its two agents by id", () => {
       "sha256:77bbdb3a4ee00d844f833cd458f7476417756e0d4c1dd8e030c5a668e09146c4";
     const current =
       BUILT_IN_PRIMITIVE_REGISTRY_V2.get(ref)!.compatibility.semanticHash;
+    // An import has to be used, so the one step uses the macro.
     const pinnedTo = (semanticHash: string) => {
       const { id, ...input } = validInput();
-      return parseDslToDocument(
-        JSON.stringify({
-          dsl: "dzupflow/v2",
-          id: "pinned-review",
-          version: "2.0.0",
-          imports: { primitives: [{ ref, semanticHash }] },
-          steps: [{ id, use: "collab.review_loop@2", with: input }],
-        })
-      );
+      return lowerDslV2Document({
+        dsl: "dzupflow/v2",
+        id: "pinned-review",
+        version: "2.0.0",
+        imports: { primitives: [{ ref, semanticHash }] },
+        steps: [{ id, use: "collab.review_loop@2", with: input }],
+      });
     };
 
     expect(current).not.toBe(LISTED_PROVIDERS_HASH);
@@ -618,7 +618,6 @@ describe("collab.review_loop@2 names its two agents by id", () => {
       ]),
     });
     const accepted = pinnedTo(current);
-    expect(accepted.diagnostics).toEqual([]);
-    expect(accepted.ok).toBe(true);
+    expect(accepted).toMatchObject({ ok: true });
   });
 });

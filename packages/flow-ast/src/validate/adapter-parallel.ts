@@ -1,18 +1,9 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { AdapterParallelNode, FlowNode } from "../types.js";
 import { describeJsType, joinPath } from "../validation-helpers.js";
 import { validateCommonNodeFields } from "./shared.js";
 import type { SchemaIssue } from "./shared.js";
 
-type ParallelProvider = AdapterParallelNode["providers"][number];
-
-const ADAPTER_PROVIDERS = new Set<ParallelProvider>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const MERGE_MODES = new Set<NonNullable<AdapterParallelNode["merge"]>>([
   "first-wins",
   "all",
@@ -39,21 +30,18 @@ export function validateAdapterParallel(
   if (
     !Array.isArray(providersValue) ||
     providersValue.length < 2 ||
-    !providersValue.every(
-      (v): v is ParallelProvider =>
-        typeof v === "string" && ADAPTER_PROVIDERS.has(v as ParallelProvider)
-    )
+    !providersValue.every(isProviderId)
   ) {
     issues.push({
       path: joinPath(path, "providers"),
       code: "MISSING_REQUIRED_FIELD",
-      message: `adapter.parallel.providers must be an array of at least 2 providers from ${[
-        ...ADAPTER_PROVIDERS,
-      ].join("|")}, received ${describeJsType(providersValue)}`,
+      message: `adapter.parallel.providers must be an array of at least 2 provider ids (each a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+        providersValue
+      )}`,
     });
     return null;
   }
-  const providers = providersValue as ParallelProvider[];
+  const providers: string[] = providersValue;
 
   const instructions = obj["instructions"];
   if (typeof instructions !== "string" || instructions.length === 0) {

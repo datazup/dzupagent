@@ -1,19 +1,9 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { AdapterRunNode, FlowNode } from "../types.js";
 import { describeJsType, joinPath } from "../validation-helpers.js";
 import { validateCommonNodeFields } from "./shared.js";
 import type { SchemaIssue } from "./shared.js";
 
-const ADAPTER_PROVIDERS = new Set<NonNullable<AdapterRunNode["provider"]>>([
-  "claude",
-  "codex",
-  "gemini",
-  "openai",
-  "openrouter",
-  "openrouter-crush",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const REASONING_LEVELS = new Set<NonNullable<AdapterRunNode["reasoning"]>>([
   "low",
   "medium",
@@ -43,20 +33,17 @@ export function validateAdapterRun(
 
   if (hasProvider) {
     const value = obj["provider"];
-    if (
-      typeof value !== "string" ||
-      !ADAPTER_PROVIDERS.has(value as NonNullable<AdapterRunNode["provider"]>)
-    ) {
+    if (!isProviderId(value)) {
       issues.push({
         path: joinPath(path, "provider"),
         code: "MISSING_REQUIRED_FIELD",
-        message: `adapter.run.provider must be one of ${[
-          ...ADAPTER_PROVIDERS,
-        ].join("|")}, received ${describeJsType(value)}`,
+        message: `adapter.run.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+          value
+        )}`,
       });
       return null;
     }
-    provider = value as AdapterRunNode["provider"];
+    provider = value;
   }
 
   if (hasTags) {

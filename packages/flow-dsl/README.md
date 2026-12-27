@@ -1126,7 +1126,9 @@ Run one CLI provider job on a worker and store its result in state
 | ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `worker.dispatch` | `dispatchId`, `provider`, `instructions`, `outputKey` | `model`, `reasoningEffort`, `systemPrompt`, `input`, `commandSurface` (`none` or `code`), `commandAllowlist`, `validationCommand`, `resultFormat` (`text` or `json`), `resultSchema` | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
 
-`provider` is one of `claude`, `codex`, `gemini`, `qwen`, `goose` or `crush`.
+`provider` is a provider id such as `codex`: lower-case letters, digits and
+hyphens, first a letter, at most 64 characters. The flow packages check this
+shape only; the host that runs the flow decides which providers exist.
 `commandSurface` defaults to `none` (read-only).
 
 ### Fleet and knowledge nodes
@@ -1163,7 +1165,7 @@ Shell commands, evidence capture and schema checks
 
 ### Adapter nodes
 
-In-process agent-adapter calls (`flow-ast/src/types/agent-nodes.ts:315-482`).
+In-process agent-adapter calls (`flow-ast/src/types/agent-nodes.ts:315-473`).
 They share `model`, `systemPrompt`, `input`, `persona`, `reasoning` (`low`,
 `medium` or `high`), `outputSchema`, `promptPrep` (`auto` or `raw`),
 `idempotency` and `policy` as optional fields, and each needs `output`.

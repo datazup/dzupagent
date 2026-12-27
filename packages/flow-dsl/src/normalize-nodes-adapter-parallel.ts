@@ -6,7 +6,7 @@
  * `idempotency` is a first-class typed field kept off `node.meta`.
  */
 
-import type { AdapterParallelNode } from "@dzupagent/flow-ast";
+import { isProviderId, type AdapterParallelNode } from "@dzupagent/flow-ast";
 
 import { DSL_ERROR } from "./errors.js";
 import {
@@ -16,8 +16,6 @@ import {
   reportUnsupportedFields,
 } from "./normalize-value-helpers.js";
 import type { DslDiagnostic } from "./types.js";
-
-type ParallelProvider = AdapterParallelNode["providers"][number];
 
 const ADAPTER_PARALLEL_KEYS = new Set<string>([
   ...COMMON_NODE_KEYS,
@@ -34,15 +32,6 @@ const ADAPTER_PARALLEL_KEYS = new Set<string>([
   "idempotency",
   "policy",
   "output",
-]);
-
-const VALID_PROVIDERS = new Set<ParallelProvider>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
 ]);
 
 const VALID_MERGE = new Set<NonNullable<AdapterParallelNode["merge"]>>([
@@ -78,23 +67,19 @@ export function normalizeAdapterParallel(
     typeof raw.instructions === "string" ? raw.instructions : "";
   const output = typeof raw.output === "string" ? raw.output : "";
 
-  let providers: ParallelProvider[] = [];
+  let providers: string[] = [];
   if (
     Array.isArray(raw.providers) &&
     raw.providers.length >= 2 &&
-    raw.providers.every(
-      (v): v is ParallelProvider =>
-        typeof v === "string" && VALID_PROVIDERS.has(v as ParallelProvider)
-    )
+    raw.providers.every(isProviderId)
   ) {
-    providers = raw.providers as ParallelProvider[];
+    providers = raw.providers;
   } else {
     diagnostics.push({
       phase: "normalize",
       code: DSL_ERROR.INVALID_NODE_SHAPE,
-      message: `adapter.parallel.providers must be an array of at least 2 providers from ${[
-        ...VALID_PROVIDERS,
-      ].join("|")}`,
+      message:
+        "adapter.parallel.providers must be an array of at least 2 provider ids (each a-z, 0-9 and hyphens, first a letter, at most 64 characters)",
       path: `${path}.providers`,
     });
   }

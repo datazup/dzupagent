@@ -1,16 +1,9 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { FlowNode, WorkerDispatchNode } from "../types.js";
 import { describeJsType, joinPath } from "../validation-helpers.js";
 import { validateCommonNodeFields } from "./shared.js";
 import type { SchemaIssue } from "./shared.js";
 
-const WORKER_PROVIDERS = new Set<WorkerDispatchNode["provider"]>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const COMMAND_SURFACES = new Set<
   NonNullable<WorkerDispatchNode["commandSurface"]>
 >(["none", "code"]);
@@ -38,16 +31,13 @@ export function validateWorkerDispatch(
   }
 
   const provider = obj["provider"];
-  if (
-    typeof provider !== "string" ||
-    !WORKER_PROVIDERS.has(provider as WorkerDispatchNode["provider"])
-  ) {
+  if (!isProviderId(provider)) {
     issues.push({
       path: joinPath(path, "provider"),
       code: "MISSING_REQUIRED_FIELD",
-      message: `worker.dispatch.provider must be one of ${[
-        ...WORKER_PROVIDERS,
-      ].join("|")}, received ${describeJsType(provider)}`,
+      message: `worker.dispatch.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+        provider,
+      )}`,
     });
     return null;
   }

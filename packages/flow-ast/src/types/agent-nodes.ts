@@ -214,8 +214,8 @@ export type WorkerDispatchNode = FlowNodeBase & {
   type: "worker.dispatch";
   /** Logical id for traces/journal. */
   dispatchId: string;
-  /** CLI provider to run on the worker. */
-  provider: "claude" | "codex" | "gemini" | "qwen" | "goose" | "crush";
+  /** CLI provider to run on the worker; any id that `isProviderId` accepts. */
+  provider: string;
   model?: string;
   /** Per-run reasoning effort. Adapters that support it (e.g. codex) map this
    * to their native reasoning option; others ignore it. */
@@ -324,16 +324,7 @@ export type ValidateSchemaNode = FlowNodeBase & {
 export type AdapterRunNode = FlowNodeBase & {
   type: "adapter.run";
   /** Explicit provider; required unless `tags` routing is used. */
-  provider?:
-    | "claude"
-    | "codex"
-    | "gemini"
-    | "openai"
-    | "openrouter"
-    | "openrouter-crush"
-    | "qwen"
-    | "goose"
-    | "crush";
+  provider?: string;
   /** Capability tags for registry routing; one of `provider`/`tags` required. */
   tags?: string[];
   /** Provider model hint. */
@@ -371,7 +362,7 @@ export type AdapterRunNode = FlowNodeBase & {
 export type AdapterRaceNode = FlowNodeBase & {
   type: "adapter.race";
   /** ≥2 providers raced on the same prompt. */
-  providers: Array<"claude" | "codex" | "gemini" | "qwen" | "goose" | "crush">;
+  providers: string[];
   model?: string;
   /** Operator instructions; template-resolved at runtime. */
   instructions: string;
@@ -412,7 +403,7 @@ export type AdapterRaceNode = FlowNodeBase & {
 export type AdapterParallelNode = FlowNodeBase & {
   type: "adapter.parallel";
   /** ≥2 providers run concurrently on the same prompt. */
-  providers: Array<"claude" | "codex" | "gemini" | "qwen" | "goose" | "crush">;
+  providers: string[];
   /** Merge strategy; default `all`. Maps to the runtime `MergeStrategy`. */
   merge?: "first-wins" | "all" | "best-of-n";
   model?: string;

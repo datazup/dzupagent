@@ -128,6 +128,12 @@ const STEPS: Record<AgentStep["type"], StepCase> = {
   },
 };
 
+const NO_IDS: typeof WRONG_SHAPES = [
+  ...WRONG_SHAPES,
+  ["nothing", undefined],
+  ["a list", ["pi"]],
+];
+
 describe("isProviderId", () => {
   it.each([...FORMERLY_LISTED, ...NEVER_LISTED])("accepts %s", (id) => {
     expect(isProviderId(id)).toBe(true);
@@ -146,12 +152,9 @@ describe("isProviderId", () => {
     expect(isProviderId(id)).toBe(true);
   });
 
-  it.each([...WRONG_SHAPES, ["nothing", undefined], ["a list", ["pi"]]])(
-    "refuses %s",
-    (_name, value) => {
-      expect(isProviderId(value)).toBe(false);
-    },
-  );
+  it.each(NO_IDS)("refuses %s", (_name, value) => {
+    expect(isProviderId(value)).toBe(false);
+  });
 });
 
 describe.each(Object.entries(STEPS))("%s names an agent by its id", (_type, c) => {

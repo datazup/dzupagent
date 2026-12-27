@@ -1,3 +1,4 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { AdapterRaceNode } from "../types.js";
 import {
   type ParseContext,
@@ -6,16 +7,6 @@ import {
   parseCommonNodeFields,
 } from "./shared.js";
 
-type RaceProvider = AdapterRaceNode["providers"][number];
-
-const ADAPTER_PROVIDERS = new Set<RaceProvider>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const REASONING_LEVELS = new Set<NonNullable<AdapterRaceNode["reasoning"]>>([
   "low",
   "medium",
@@ -38,25 +29,22 @@ export function parseAdapterRace(
 ): AdapterRaceNode | null {
   const common = parseCommonNodeFields(obj, pointer, ctx);
 
-  // providers: array of ≥2 known providers raced on the same prompt.
+  // providers: array of ≥2 provider ids raced on the same prompt.
   if (
     !Array.isArray(obj.providers) ||
     obj.providers.length < 2 ||
-    !obj.providers.every(
-      (v): v is RaceProvider =>
-        typeof v === "string" && ADAPTER_PROVIDERS.has(v as RaceProvider)
-    )
+    !obj.providers.every(isProviderId)
   ) {
     ctx.errors.push({
       code: "WRONG_FIELD_TYPE",
-      message: `adapter.race.providers must be an array of at least 2 providers from ${[
-        ...ADAPTER_PROVIDERS,
-      ].join("|")}, received ${describeJsType(obj.providers)}`,
+      message: `adapter.race.providers must be an array of at least 2 provider ids (each a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+        obj.providers
+      )}`,
       pointer: joinPointer(pointer, "providers"),
     });
     return null;
   }
-  const providers = obj.providers as RaceProvider[];
+  const providers: string[] = obj.providers;
 
   const instructions = obj.instructions;
   if (typeof instructions !== "string" || instructions.length === 0) {

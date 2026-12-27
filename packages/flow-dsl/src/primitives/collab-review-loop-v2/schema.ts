@@ -1,16 +1,3 @@
-export const PROVIDER_NAMES = [
-  "claude",
-  "codex",
-  "gemini",
-  "openai",
-  "openrouter",
-  "openrouter-crush",
-  "qwen",
-  "goose",
-  "crush",
-] as const;
-export const PROVIDERS = new Set<string>(PROVIDER_NAMES);
-
 export const REVIEWER_CAPABILITY_NAMES = [
   "plan.get",
   "task.get",
@@ -51,7 +38,9 @@ function actorInputSchema(
     additionalProperties: false,
     required: ACTOR_REQUIRED,
     properties: {
-      provider: { enum: [...PROVIDER_NAMES] },
+      // The rule of `isProviderId` in flow-ast, which does the check; a test
+      // holds the two equal.
+      provider: { type: "string", pattern: "^[a-z][a-z0-9-]{0,63}$" },
       model: { type: "string", minLength: 1 },
       persona: { type: "string", pattern: IDENTIFIER.source },
       instructions: { type: "string", minLength: 1 },
