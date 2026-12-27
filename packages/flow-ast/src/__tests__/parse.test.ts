@@ -899,10 +899,10 @@ describe("parseFlow — adapter.run node", () => {
     expect(result.errors[0]).toMatchObject({ pointer: "/provider" });
   });
 
-  it("rejects adapter.run with an unknown provider", () => {
+  it("rejects adapter.run with a provider that is not shaped like an id", () => {
     const result = parseFlow({
       type: "adapter.run",
-      provider: "not-a-provider",
+      provider: "Not a provider",
       instructions: "do it",
       output: "out",
     });
@@ -912,6 +912,16 @@ describe("parseFlow — adapter.run node", () => {
       code: "WRONG_FIELD_TYPE",
       pointer: "/provider",
     });
+  });
+
+  it("parses adapter.run with a provider it does not know", () => {
+    const node = {
+      type: "adapter.run",
+      provider: "not-a-provider",
+      instructions: "do it",
+      output: "out",
+    };
+    expect(parseFlow(node)).toEqual({ ast: node, errors: [] });
   });
 
   it("rejects adapter.run missing required `instructions`", () => {
@@ -996,10 +1006,10 @@ describe("parseFlow — adapter.race node", () => {
     });
   });
 
-  it("rejects adapter.race with an unknown provider value", () => {
+  it("rejects adapter.race with a provider that is not shaped like an id", () => {
     const result = parseFlow({
       type: "adapter.race",
-      providers: ["claude", "not-a-provider"],
+      providers: ["claude", "Not a provider"],
       instructions: "do it",
       output: "out",
     });
@@ -1009,6 +1019,16 @@ describe("parseFlow — adapter.race node", () => {
       code: "WRONG_FIELD_TYPE",
       pointer: "/providers",
     });
+  });
+
+  it("parses adapter.race with a provider it does not know", () => {
+    const node = {
+      type: "adapter.race",
+      providers: ["claude", "not-a-provider"],
+      instructions: "do it",
+      output: "out",
+    };
+    expect(parseFlow(node)).toEqual({ ast: node, errors: [] });
   });
 
   it("rejects adapter.race missing required `instructions`", () => {

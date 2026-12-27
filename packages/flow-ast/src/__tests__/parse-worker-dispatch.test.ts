@@ -82,12 +82,18 @@ describe("parseFlow — worker.dispatch node", () => {
     );
   });
 
-  it("rejects an unknown provider", () => {
-    const result = parseFlow(baseDispatch({ provider: "bogus-provider" }));
+  it("rejects a provider that is not shaped like an id", () => {
+    const result = parseFlow(baseDispatch({ provider: "Bogus Provider" }));
     expect(result.ast).toBeNull();
     expect(result.errors.some((e) => e.message.includes("provider"))).toBe(
       true,
     );
+  });
+
+  it("accepts a provider it does not know", () => {
+    const result = parseFlow(baseDispatch({ provider: "bogus-provider" }));
+    expect(result.errors).toEqual([]);
+    expect(result.ast).toMatchObject({ provider: "bogus-provider" });
   });
 
   it("rejects a missing instructions field", () => {

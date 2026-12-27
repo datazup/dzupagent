@@ -26,6 +26,15 @@ function workerStep(node: Record<string, unknown>): Record<string, unknown> {
   return { "worker.dispatch": node };
 }
 
+const MINIMAL = {
+  id: "d1",
+  dispatchId: "x",
+  instructions: "Run",
+  outputKey: "result",
+  commandSurface: "none",
+  resultFormat: "text",
+} as const;
+
 describe("normalizeDslDocument — worker.dispatch wrapper", () => {
   it("round-trips a full worker.dispatch node with all fields", () => {
     const raw = makeRaw([
@@ -215,12 +224,12 @@ describe("normalizeDslDocument — worker.dispatch wrapper", () => {
     ).toBe(true);
   });
 
-  it("reports INVALID_ENUM_VALUE for an unknown provider", () => {
+  it("reports INVALID_ENUM_VALUE for a provider that is not shaped like an id", () => {
     const raw = makeRaw([
       workerStep({
         id: "d1",
         dispatchId: "x",
-        provider: "cursor",
+        provider: "Cursor",
         instructions: "Run",
         outputKey: "result",
       }),
@@ -231,6 +240,21 @@ describe("normalizeDslDocument — worker.dispatch wrapper", () => {
         (d) => d.code === "INVALID_ENUM_VALUE" && d.path?.endsWith(".provider"),
       ),
     ).toBe(true);
+  });
+
+  it("accepts a provider it does not know", () => {
+    const raw = makeRaw([
+      workerStep({
+        id: "d1",
+        dispatchId: "x",
+        provider: "cursor",
+        instructions: "Run",
+        outputKey: "result",
+      }),
+    ]);
+    const { document, diagnostics } = normalizeDslDocument(raw);
+    expect(diagnostics).toEqual([]);
+    expect(document?.root.nodes[0]).toMatchObject({ provider: "cursor" });
   });
 
   it("reports INVALID_ENUM_VALUE for an unknown commandSurface", () => {
@@ -359,4 +383,63 @@ describe("worker.dispatch — YAML round-trip", () => {
     expect(result.ok).toBe(true);
     expect(result.document?.root.nodes[0]).toEqual(original);
   });
+});
+
+describe("normalizeDslDocument — worker.dispatch names an agent by its id", () => {
+  it.each(["pi", "opencode", "cline", "ollama", "my-own-agent"])(
+    "accepts %s, which no list ever held",
+    (id) => {
+      const { document, diagnostics } = normalizeDslDocument(
+        makeRaw([workerStep({ ...MINIMAL, provider: id })])
+      );
+      expect(diagnostics).toEqual([]);
+      const node = document?.root.nodes[0] as WorkerDispatchNode | undefined;
+      expect(node?.provider).toEqual(id);
+    }
+  );
+
+  it.each([
+    ["an empty string", ""],
+    ["65 characters", "a".repeat(65)],
+    ["an upper-case letter", "Claude"],
+    ["a leading digit", "1agent"],
+    ["a leading hyphen", "-pi"],
+    ["an underscore", "my_agent"],
+    ["a dot", "my.agent"],
+    ["a space", "my agent"],
+    ["a template", "{{ state.agent }}"],
+    ["a trailing line break", "pi\n"],
+    ["the boolean true", true],
+    ["null", null],
+    ["the number 7", 7],
+  ])("reports INVALID_ENUM_VALUE for %s", (_name, id) => {
+    const { diagnostics } = normalizeDslDocument(
+      makeRaw([workerStep({ ...MINIMAL, provider: id })])
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: "INVALID_ENUM_VALUE",
+      path: expect.stringMatching(/\.provider$/),
+      message: expect.stringContaining("provider id"),
+    });
+  });
+});
+
+describe("worker.dispatch — an id that reads like another YAML type", () => {
+  it.each(["true", "false", "null"])(
+    "is formatted and read back as the string %s",
+    (id) => {
+      const original: WorkerDispatchNode = { type: "worker.dispatch", ...MINIMAL, provider: id };
+      const text = formatDocumentToDsl({
+        dsl: "dzupflow/v1alpha-agent",
+        id: "provider-id-flow",
+        version: 1,
+        root: { type: "sequence", id: "root", nodes: [original] },
+      });
+      const result = canonicalizeDsl(text);
+
+      expect(result.diagnostics).toEqual([]);
+      expect(result.document?.root.nodes[0]).toEqual(original);
+    }
+  );
 });

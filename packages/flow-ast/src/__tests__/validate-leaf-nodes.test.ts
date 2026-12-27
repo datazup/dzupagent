@@ -1011,7 +1011,19 @@ describe("flowNodeSchema — worker.dispatch", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects an unsupported provider", () => {
+  it("rejects a provider that is not shaped like an id", () => {
+    const result = flowNodeSchema.safeParse({
+      type: "worker.dispatch",
+      id: "dispatch_worker",
+      dispatchId: "wd-1",
+      provider: "ChatGPT",
+      instructions: "do it",
+      outputKey: "result",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a provider it does not know", () => {
     const result = flowNodeSchema.safeParse({
       type: "worker.dispatch",
       id: "dispatch_worker",
@@ -1020,7 +1032,7 @@ describe("flowNodeSchema — worker.dispatch", () => {
       instructions: "do it",
       outputKey: "result",
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
   });
 
   it("rejects a missing instructions", () => {

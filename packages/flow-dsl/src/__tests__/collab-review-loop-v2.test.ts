@@ -1,5 +1,6 @@
 import {
   checkOutputKeyUniqueness,
+  isProviderId,
   resolveFlowConditionExpression,
   resolveFlowTemplateExpression,
   type FlowNode,
@@ -9,7 +10,10 @@ import { describe, expect, it } from "vitest";
 import { parseDslToDocument } from "../parse-dsl.js";
 import { validateDocument } from "../document-validate.js";
 import {
+  BUILT_IN_PRIMITIVE_REGISTRY_V2,
   BUILT_IN_PRIMITIVES,
+  COLLAB_REVIEW_LOOP_V2_SCHEMA,
+  createPrimitiveAuthoringMetadata,
   expandCollabReviewLoopV2,
   exportPrimitiveCatalog,
 } from "../primitives/index.js";
@@ -495,5 +499,126 @@ describe("collab.review_loop@2", () => {
     ],
   ])("rejects %s during expansion", (_name, input, expected) => {
     expect(() => expandCollabReviewLoopV2(input())).toThrow(expected);
+  });
+});
+
+describe("collab.review_loop@2 names its two agents by id", () => {
+  const ROLES = ["implementer", "reviewer"] as const;
+  const IDS = [
+    "claude",
+    "openrouter-crush",
+    "pi",
+    "opencode",
+    "cline",
+    "ollama",
+    "my-own-agent",
+    "a".repeat(64),
+    "true",
+    "null",
+  ];
+  const WRONG_SHAPES: unknown[] = [
+    "",
+    "a".repeat(65),
+    "Claude",
+    "1agent",
+    "-pi",
+    "my_agent",
+    "my.agent",
+    "my agent",
+    "{{ state.agent }}",
+    "pi\n",
+    true,
+    null,
+    7,
+    undefined,
+    ["pi"],
+  ];
+
+  function withProvider(role: (typeof ROLES)[number], provider: unknown) {
+    const input = validInput();
+    return { ...input, [role]: { ...(input[role] as object), provider } };
+  }
+
+  describe.each(ROLES)("%s", (role) => {
+    it.each(IDS)("accepts %s", (id) => {
+      const steps = JSON.stringify(
+        expandCollabReviewLoopV2(withProvider(role, id))
+      );
+      expect(steps).toContain(`"provider":"${id}"`);
+    });
+
+    it.each(WRONG_SHAPES.map((value) => [JSON.stringify(value), value]))(
+      "refuses %s",
+      (_name, value) => {
+        expect(() =>
+          expandCollabReviewLoopV2(withProvider(role, value))
+        ).toThrow(`collab.review_loop@2: ${role}.provider is invalid`);
+      }
+    );
+
+    it("states in the schema what isProviderId checks", () => {
+      const actors = COLLAB_REVIEW_LOOP_V2_SCHEMA["properties"] as Record<
+        string,
+        { properties: { provider: Record<string, unknown> } }
+      >;
+      const entry = actors[role]!.properties.provider;
+      expect(entry).toEqual({
+        type: "string",
+        pattern: "^[a-z][a-z0-9-]{0,63}$",
+      });
+      const pattern = new RegExp(String(entry["pattern"]));
+      for (const value of [...IDS, ...WRONG_SHAPES]) {
+        // The type comes first: RegExp.test would read true and null as text.
+        const meetsEntry =
+          typeof value === entry["type"] && pattern.test(value as string);
+        expect([value, meetsEntry]).toEqual([value, isProviderId(value)]);
+      }
+    });
+
+    it("offers a string without a list of values to an editor", () => {
+      const definition = BUILT_IN_PRIMITIVE_REGISTRY_V2.resolve(
+        "collab.review_loop",
+        "2"
+      )!;
+      const field = createPrimitiveAuthoringMetadata(
+        definition
+      ).inputFields.find((entry) => entry.path === `${role}.provider`);
+      expect(field).toMatchObject({ valueType: "string", required: true });
+      expect(field).not.toHaveProperty("enum");
+    });
+  });
+
+  it("refuses an import pinned to the hash of the listed providers, and takes the new one", () => {
+    const ref = "primitive://collab.review_loop@2";
+    const LISTED_PROVIDERS_HASH =
+      "sha256:77bbdb3a4ee00d844f833cd458f7476417756e0d4c1dd8e030c5a668e09146c4";
+    const current =
+      BUILT_IN_PRIMITIVE_REGISTRY_V2.get(ref)!.compatibility.semanticHash;
+    const pinnedTo = (semanticHash: string) => {
+      const { id, ...input } = validInput();
+      return parseDslToDocument(
+        JSON.stringify({
+          dsl: "dzupflow/v2",
+          id: "pinned-review",
+          version: "2.0.0",
+          imports: { primitives: [{ ref, semanticHash }] },
+          steps: [{ id, use: "collab.review_loop@2", with: input }],
+        })
+      );
+    };
+
+    expect(current).not.toBe(LISTED_PROVIDERS_HASH);
+    expect(pinnedTo(LISTED_PROVIDERS_HASH)).toMatchObject({
+      ok: false,
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVALID_IMPORT",
+          path: "root.imports.primitives[0].semanticHash",
+        }),
+      ]),
+    });
+    const accepted = pinnedTo(current);
+    expect(accepted.diagnostics).toEqual([]);
+    expect(accepted.ok).toBe(true);
   });
 });
