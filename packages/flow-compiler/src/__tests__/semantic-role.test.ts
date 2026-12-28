@@ -3,6 +3,8 @@
  * directly: every row of the decision table, the check of the answer, what is
  * filled, and how often the resolver is asked.
  */
+import { runInNewContext } from "node:vm";
+
 import type {
   AdapterRunNode,
   FlowNode,
@@ -246,6 +248,43 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       }),
       /resolver failed: .*no readable message/,
     ],
+    [
+      "returns a promise of another realm that fails",
+      () => runInNewContext('Promise.reject(new Error("late"))'),
+      /promise/,
+    ],
+    [
+      "returns a promise that fails and has no catch",
+      () => Object.assign(Promise.reject(new Error("late")), { catch: null }),
+      /promise/,
+    ],
+    [
+      "throws a promise that fails",
+      () => { throw Promise.reject(new Error("late")); },
+      /resolver failed/,
+    ],
+    ...["status", "reason", "provider", "model", "reasoning", "persona"].map(
+      (field) =>
+        [
+          `gives a promise that fails as the ${field}`,
+          () => ({
+            ...(field === "reason" ? { status: "held" } : ANSWER),
+            [field]: Promise.reject(new Error("late")),
+          }),
+          new RegExp(`${field} of the answer|gives no ${field}`),
+        ] as const
+    ),
+    [
+      "gives a promise that fails before a field that throws",
+      () => ({
+        status: "resolved",
+        provider: Promise.reject(new Error("late")),
+        get model(): string {
+          throw new Error("unreadable");
+        },
+      }),
+      /unreadable/,
+    ],
   ];
 
   describe.each(broken)("row 6: the resolver %s", (_name, answer, says) => {
@@ -276,6 +315,13 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       await new Promise((done) => setImmediate(done));
       expect(unhandled).not.toHaveBeenCalled();
     });
+  });
+
+  it("row 6: an object with a then is refused and not started", async () => {
+    const then = vi.fn();
+    const node = step(type, { role: "reviewer" });
+    expect(await refusal(node, () => ({ then }))).toMatch(/status/);
+    expect(then).not.toHaveBeenCalled();
   });
 
   it("row 8: fills a step with only a role and removes the role", async () => {

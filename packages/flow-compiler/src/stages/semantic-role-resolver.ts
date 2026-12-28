@@ -1,3 +1,5 @@
+import { types } from "node:util";
+
 import { canonicalDigestPrefixed } from "@dzupagent/canonical-json";
 import { isProviderId } from "@dzupagent/flow-ast";
 import type { AdapterRunNode, WorkerDispatchNode } from "@dzupagent/flow-ast";
@@ -108,15 +110,19 @@ function readAnswer(ask: () => unknown): Answer {
     if (typeof answer !== "object" || answer === null) {
       return unusable("the answer is not an object");
     }
-    if (answer instanceof Promise) {
-      // Nobody waits for it, so its failure must not end the process.
-      answer.catch(() => undefined);
+    if (dropPromise(answer)) {
       return unusable("the answer is a promise; resolveRole is synchronous");
     }
 
-    const { status } = answer as { status?: unknown };
+    const read = (field: "status" | "reason" | keyof RoleValues): unknown => {
+      const value = (answer as Record<string, unknown>)[field];
+      dropPromise(value);
+      return value;
+    };
+
+    const status = read("status");
     if (status === "held") {
-      const { reason } = answer as { reason?: unknown };
+      const reason = read("reason");
       return unusable(
         isText(reason)
           ? `the role is held: ${reason}`
@@ -127,10 +133,10 @@ function readAnswer(ask: () => unknown): Answer {
       return unusable('the status of the answer is not "resolved" or "held"');
     }
 
-    const { provider, model, reasoning, persona } = answer as Record<
-      keyof RoleValues,
-      unknown
-    >;
+    const provider = read("provider");
+    const model = read("model");
+    const reasoning = read("reasoning");
+    const persona = read("persona");
     if (!isProviderId(provider)) {
       return unusable("the provider of the answer is not a provider id");
     }
@@ -153,6 +159,7 @@ function readAnswer(ask: () => unknown): Answer {
     }
     return { ok: true, values };
   } catch (err) {
+    dropPromise(err);
     return unusable(`the resolver failed: ${textOf(err)}`);
   }
 }
@@ -188,6 +195,17 @@ function fillStep(node: RoleStep, values: RoleValues): string[] {
     filled.push("persona");
   }
   return filled;
+}
+
+/**
+ * Whether the value is a promise, also one of another realm. Nobody waits for a
+ * promise of the host, so its failure must not end the process. The `then` is
+ * the one of the language, because the promise can have its own.
+ */
+function dropPromise(value: unknown): boolean {
+  if (!types.isPromise(value)) return false;
+  void Promise.prototype.then.call(value, undefined, () => undefined);
+  return true;
 }
 
 /** The text of a thrown value. It is foreign too: reading it can throw. */
