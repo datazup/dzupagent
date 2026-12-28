@@ -13,6 +13,7 @@ import {
   type RuntimeWorkerDispatchRequest,
   type ProviderSessionRef,
 } from '@dzupagent/agent/pipeline'
+import { ForgeError } from '@dzupagent/core/events'
 
 import type {
   FacadeSupervisorOptions,
@@ -109,15 +110,21 @@ async function runWorkerDispatchRuntimeTool(
   orchestrator: AdapterRuntimeToolOrchestrator,
   request: RuntimeWorkerDispatchRequest,
 ): Promise<RuntimeToolPortResult> {
-  const result = await orchestrator.run(
-    promptWithInput(request.instructions, request.input),
-    {
-      preferredProvider: providerId(request.provider),
-      systemPrompt: request.systemPrompt,
-      tags: request.commandSurface !== undefined ? [request.commandSurface] : [],
-      model: request.model,
-    },
-  )
+  let result: RunResult
+  try {
+    result = await orchestrator.run(
+      promptWithInput(request.instructions, request.input),
+      {
+        preferredProvider: providerId(request.provider),
+        strictProvider: true,
+        systemPrompt: request.systemPrompt,
+        tags: request.commandSurface !== undefined ? [request.commandSurface] : [],
+        model: request.model,
+      },
+    )
+  } catch (error) {
+    return refusalPortResult(error, request.provider)
+  }
 
   return portResultFromRunResult(result, (run) => ({
     dispatchId: request.dispatchId,
@@ -132,19 +139,61 @@ async function runAdapterRunRuntimeTool(
   orchestrator: AdapterRuntimeToolOrchestrator,
   request: RuntimeAdapterRunRequest,
 ): Promise<RuntimeToolPortResult> {
-  const result = await orchestrator.run(
-    promptWithInput(request.instructions, request.input),
-    {
-      preferredProvider: optionalProviderId(request.provider),
-      systemPrompt: request.systemPrompt,
-      tags: request.tags ?? [],
-      policy: request.policy as RunOptions['policy'],
-      personaId: request.persona,
-      ...runtimeRunOptions(request),
-    },
-  )
+  let result: RunResult
+  try {
+    result = await orchestrator.run(
+      promptWithInput(request.instructions, request.input),
+      {
+        preferredProvider: optionalProviderId(request.provider),
+        ...(request.provider !== undefined && { strictProvider: true as const }),
+        systemPrompt: request.systemPrompt,
+        tags: request.tags ?? [],
+        policy: request.policy as RunOptions['policy'],
+        personaId: request.persona,
+        ...runtimeRunOptions(request),
+      },
+    )
+  } catch (error) {
+    return refusalPortResult(error, request.provider)
+  }
 
   return portResultFromRunResult(result, adapterRunOutput, 'adapter.run')
+}
+
+/**
+ * The provider that a step names was refused before any adapter started: a final
+ * port error with the refusal's own code. Every other error is thrown again. A
+ * code alone does not make a refusal; its source and provider have to match.
+ */
+function refusalPortResult(
+  error: unknown,
+  provider: string | undefined,
+): RuntimeToolPortResult {
+  if (
+    provider === undefined ||
+    !ForgeError.is(error) ||
+    error.context?.providerId !== provider ||
+    !isProviderRefusalSource(error.code, error.context.source)
+  ) {
+    throw error
+  }
+  return {
+    error: {
+      message: error.message,
+      code: error.code,
+      retryable: false,
+      metadata: { providerId: provider },
+    },
+  }
+}
+
+/** The registry router's strict refusal, or the policy pipeline's for an adapter that is not registered. */
+function isProviderRefusalSource(code: string, source: unknown): boolean {
+  return (
+    source === 'AdapterRegistryRouter.strictProvider' ||
+    (code === 'ADAPTER_EXECUTION_FAILED' &&
+      source === 'PolicyEnforcementPipeline.applyPolicyOverrides')
+  )
 }
 
 async function runAdapterRaceRuntimeTool(

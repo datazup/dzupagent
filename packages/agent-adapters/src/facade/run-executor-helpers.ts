@@ -74,6 +74,7 @@ export function buildRunTask(
     prompt,
     tags: options?.tags ?? [],
     preferredProvider: options?.preferredProvider,
+    ...(options?.strictProvider && { strictProvider: options.strictProvider }),
     approvedFallbackProviders: options?.approvedFallbackProviders,
     workingDirectory: options?.workingDirectory,
   };
