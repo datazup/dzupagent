@@ -210,6 +210,42 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       }),
       /unreadable/,
     ],
+    [
+      "throws a value that has no text",
+      () => {
+        throw Object.create(null);
+      },
+      /resolver failed: .*no readable message/,
+    ],
+    [
+      "throws an error whose message cannot be read",
+      () => {
+        throw Object.defineProperty(new Error("x"), "message", {
+          get: () => {
+            throw new Error("again");
+          },
+        });
+      },
+      /resolver failed: .*no readable message/,
+    ],
+    [
+      "throws an error whose message is no text",
+      () => {
+        throw Object.defineProperty(new Error("x"), "message", {
+          value: Symbol("x"),
+        });
+      },
+      /resolver failed: .*no readable message/,
+    ],
+    [
+      "gives an answer that throws a value without a text",
+      () => ({
+        get status(): string {
+          throw Object.create(null);
+        },
+      }),
+      /resolver failed: .*no readable message/,
+    ],
   ];
 
   describe.each(broken)("row 6: the resolver %s", (_name, answer, says) => {

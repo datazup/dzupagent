@@ -153,9 +153,7 @@ function readAnswer(ask: () => unknown): Answer {
     }
     return { ok: true, values };
   } catch (err) {
-    return unusable(
-      `the resolver failed: ${err instanceof Error ? err.message : String(err)}`
-    );
+    return unusable(`the resolver failed: ${textOf(err)}`);
   }
 }
 
@@ -190,6 +188,17 @@ function fillStep(node: RoleStep, values: RoleValues): string[] {
     filled.push("persona");
   }
   return filled;
+}
+
+/** The text of a thrown value. It is foreign too: reading it can throw. */
+function textOf(err: unknown): string {
+  try {
+    const text: unknown = err instanceof Error ? err.message : String(err);
+    if (isText(text)) return text;
+  } catch {
+    // The value has no text; the answer below says so.
+  }
+  return "it threw a value with no readable message";
 }
 
 function unusable(why: string): Answer {
