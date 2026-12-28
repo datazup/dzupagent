@@ -59,7 +59,14 @@ export function resolveStepRole(
   }
 
   const registry = ctx.profileRegistry;
-  if (typeof registry?.resolveRole !== "function") {
+  let ask: unknown;
+  try {
+    ask = registry?.resolveRole;
+  } catch (err) {
+    report("errors", failure(err));
+    return;
+  }
+  if (typeof ask !== "function") {
     const why = "the compiler was given no profileRegistry with resolveRole";
     if (isEmpty(node.provider)) {
       report("errors", `${why}, and the step names no provider`);
@@ -70,8 +77,9 @@ export function resolveStepRole(
     return;
   }
 
-  const answer = readAnswer(() =>
-    registry.resolveRole?.(role, { nodeType: node.type })
+  const resolver = ask;
+  const answer = readAnswer((): unknown =>
+    Reflect.apply(resolver, registry, [role, { nodeType: node.type }])
   );
   if (!answer.ok) {
     report("errors", answer.why);
@@ -159,8 +167,7 @@ function readAnswer(ask: () => unknown): Answer {
     }
     return { ok: true, values };
   } catch (err) {
-    dropPromise(err);
-    return unusable(`the resolver failed: ${textOf(err)}`);
+    return unusable(failure(err));
   }
 }
 
@@ -200,12 +207,30 @@ function fillStep(node: RoleStep, values: RoleValues): string[] {
 /**
  * Whether the value is a promise, also one of another realm. Nobody waits for a
  * promise of the host, so its failure must not end the process. The `then` is
- * the one of the language, because the promise can have its own.
+ * the one of the language, because the promise can have its own. It would ask
+ * the promise for its constructor, which is code of the host, so that is hidden
+ * for the call. This never throws.
  */
 function dropPromise(value: unknown): boolean {
   if (!types.isPromise(value)) return false;
-  void Promise.prototype.then.call(value, undefined, () => undefined);
+  const own = Reflect.getOwnPropertyDescriptor(value, "constructor");
+  Reflect.defineProperty(value, "constructor", {
+    value: undefined,
+    configurable: true,
+  });
+  try {
+    void Promise.prototype.then.call(value, undefined, () => undefined);
+  } catch {
+    // Only a sealed promise with a broken constructor: nothing can wait for it.
+  }
+  if (own) Reflect.defineProperty(value, "constructor", own);
+  else Reflect.deleteProperty(value, "constructor");
   return true;
+}
+
+function failure(err: unknown): string {
+  dropPromise(err);
+  return `the resolver failed: ${textOf(err)}`;
 }
 
 /** The text of a thrown value. It is foreign too: reading it can throw. */
@@ -213,6 +238,7 @@ function textOf(err: unknown): string {
   try {
     const text: unknown = err instanceof Error ? err.message : String(err);
     if (isText(text)) return text;
+    dropPromise(text);
   } catch {
     // The value has no text; the answer below says so.
   }

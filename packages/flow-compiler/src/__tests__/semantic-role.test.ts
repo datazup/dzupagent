@@ -48,18 +48,20 @@ function step(
 const effortOf = (node: RoleStep): string | undefined =>
   node.type === "adapter.run" ? node.reasoning : node.reasoningEffort;
 
-async function resolve(node: RoleStep, resolveRole?: unknown, registry = true) {
+type Registry = ProfileRegistry | boolean;
+
+async function resolve(
+  node: RoleStep,
+  resolveRole?: unknown,
+  registry: Registry = true
+) {
   const ast: SequenceNode = { type: "sequence", nodes: [node as FlowNode] };
+  const asked = resolveRole === undefined ? {} : { resolveRole };
+  const host = { lookup: () => undefined, ...asked } as ProfileRegistry;
+  const profileRegistry = registry === true ? host : registry;
   const result = await semanticResolve(ast, {
     toolResolver,
-    ...(registry
-      ? {
-          profileRegistry: {
-            lookup: () => undefined,
-            ...(resolveRole === undefined ? {} : { resolveRole }),
-          } as ProfileRegistry,
-        }
-      : {}),
+    ...(profileRegistry === false ? {} : { profileRegistry }),
   });
   const own = (list: typeof result.errors) =>
     list.filter((d) => /ROLE/.test(d.code));
@@ -71,7 +73,11 @@ async function resolve(node: RoleStep, resolveRole?: unknown, registry = true) {
 }
 
 /** The one refusal of a step, with its message. */
-async function refusal(node: RoleStep, resolveRole?: unknown, registry = true) {
+async function refusal(
+  node: RoleStep,
+  resolveRole?: unknown,
+  registry: Registry = true
+) {
   const { roleErrors, roleWarnings } = await resolve(
     node,
     resolveRole,
@@ -89,6 +95,19 @@ async function refusal(node: RoleStep, resolveRole?: unknown, registry = true) {
 }
 
 const ANSWER = { status: "resolved", provider: "codex" } as const;
+
+const again = (): never => {
+  throw new Error("again");
+};
+const late = (): Promise<never> => Promise.reject(new Error("late"));
+/** Its constructor throws. When that is fixed as well, nothing can wait for it. */
+const locked = (p: Promise<unknown> = late(), configurable = true) =>
+  Object.defineProperty(p, "constructor", { get: again, configurable });
+class NoSpecies extends Promise<unknown> {
+  static override get [Symbol.species](): PromiseConstructor {
+    return again();
+  }
+}
 
 describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
   it("row 1: a step without a role is left alone and nobody is asked", async () => {
@@ -165,34 +184,23 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
     expect(Object.keys(node)).not.toContain("role");
   });
 
+  const NO_TEXT = /resolver failed: .*no readable message/;
   const broken: ReadonlyArray<readonly [string, () => unknown, RegExp]> = [
     ["throws", () => { throw new Error("table offline"); }, /table offline/],
     ["throws a text", () => { throw "plain text"; }, /plain text/],
     ["knows no such role", () => undefined, /unknown/i],
-    [
-      "holds the role",
-      () => ({ status: "held", reason: "quota is used up" }),
-      /quota is used up/,
-    ],
+    ["holds the role", () => ({ status: "held", reason: "quota is used up" }), /used up/],
     ["holds it without a reason", () => ({ status: "held" }), /reason/],
     ["holds it with an empty reason", () => ({ status: "held", reason: "" }), /reason/],
     ["returns a promise", () => Promise.resolve(ANSWER), /promise|synchronous/i],
-    [
-      "returns a promise that fails",
-      () => Promise.reject(new Error("late")),
-      /promise|synchronous/i,
-    ],
+    ["returns a promise that fails", late, /promise|synchronous/i],
     ["returns null", () => null, /not an object/],
     ["returns a text", () => "codex", /not an object/],
     ["returns another status", () => ({ status: "ok", provider: "codex" }), /status/],
     ["returns no status", () => ({ provider: "codex" }), /status/],
     ["names no provider", () => ({ status: "resolved" }), /provider/],
     ["names an empty provider", () => ({ ...ANSWER, provider: "" }), /provider/],
-    [
-      "names a provider of the wrong shape",
-      () => ({ ...ANSWER, provider: "Codex CLI" }),
-      /provider/,
-    ],
+    ["names a wrong provider", () => ({ ...ANSWER, provider: "Codex CLI" }), /provider/],
     ["names an unknown effort", () => ({ ...ANSWER, reasoning: "max" }), /reasoning/],
     ["names an empty model", () => ({ ...ANSWER, model: "" }), /model/],
     ["names a model that is no text", () => ({ ...ANSWER, model: 5 }), /model/],
@@ -212,41 +220,23 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       }),
       /unreadable/,
     ],
-    [
-      "throws a value that has no text",
-      () => {
-        throw Object.create(null);
-      },
-      /resolver failed: .*no readable message/,
-    ],
-    [
-      "throws an error whose message cannot be read",
-      () => {
-        throw Object.defineProperty(new Error("x"), "message", {
-          get: () => {
-            throw new Error("again");
-          },
-        });
-      },
-      /resolver failed: .*no readable message/,
-    ],
-    [
-      "throws an error whose message is no text",
-      () => {
-        throw Object.defineProperty(new Error("x"), "message", {
-          value: Symbol("x"),
-        });
-      },
-      /resolver failed: .*no readable message/,
-    ],
+    ["throws a value that has no text", () => { throw Object.create(null); }, NO_TEXT],
+    ...([
+      ["cannot be read", () => ({ get: again })],
+      ["is no text", () => ({ value: Symbol("x") })],
+      ["is a promise that fails", () => ({ value: late() })],
+    ] as const).map(
+      ([how, message]) =>
+        [
+          `throws an error whose message ${how}`,
+          () => { throw Object.defineProperty(new Error("x"), "message", message()); },
+          NO_TEXT,
+        ] as const
+    ),
     [
       "gives an answer that throws a value without a text",
-      () => ({
-        get status(): string {
-          throw Object.create(null);
-        },
-      }),
-      /resolver failed: .*no readable message/,
+      () => ({ get status(): string { throw Object.create(null); } }),
+      NO_TEXT,
     ],
     [
       "returns a promise of another realm that fails",
@@ -255,21 +245,23 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
     ],
     [
       "returns a promise that fails and has no catch",
-      () => Object.assign(Promise.reject(new Error("late")), { catch: null }),
+      () => Object.assign(late(), { catch: null }),
       /promise/,
     ],
-    [
-      "throws a promise that fails",
-      () => { throw Promise.reject(new Error("late")); },
-      /resolver failed/,
-    ],
+    ["returns a promise with a broken constructor", locked, /promise/],
+    ["returns a promise with a broken species", () => NoSpecies.reject(1), /promise/],
+    ["returns a sealed one", () => locked(Promise.resolve(), false), /a promise/],
+    ["throws a sealed one", () => { throw locked(Promise.resolve(), false); }, /failed/],
+    ["gives such a promise as the model", () => ({ ...ANSWER, model: locked() }), /model/],
+    ["throws a promise that fails", () => { throw late(); }, /resolver failed/],
+    ["throws such a promise", () => { throw locked(); }, /resolver failed/],
     ...["status", "reason", "provider", "model", "reasoning", "persona"].map(
       (field) =>
         [
           `gives a promise that fails as the ${field}`,
           () => ({
             ...(field === "reason" ? { status: "held" } : ANSWER),
-            [field]: Promise.reject(new Error("late")),
+            [field]: late(),
           }),
           new RegExp(`${field} of the answer|gives no ${field}`),
         ] as const
@@ -278,7 +270,7 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       "gives a promise that fails before a field that throws",
       () => ({
         status: "resolved",
-        provider: Promise.reject(new Error("late")),
+        provider: late(),
         get model(): string {
           throw new Error("unreadable");
         },
@@ -315,6 +307,23 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       await new Promise((done) => setImmediate(done));
       expect(unhandled).not.toHaveBeenCalled();
     });
+  });
+
+  it("row 6: a resolver that cannot be read is refused", async () => {
+    const registry = { lookup: () => undefined, get resolveRole() { return again(); } };
+    for (const more of [{}, { provider: "claude" }]) {
+      const node = step(type, { role: "reviewer", ...more });
+      expect(await refusal(node, undefined, registry)).toMatch(/failed: again/);
+    }
+  });
+
+  it("row 6: a refused promise is left as it was", async () => {
+    const own = Object.assign(Promise.resolve(), { constructor: Object });
+    for (const promise of [Promise.resolve(), own]) {
+      const before = Object.getOwnPropertyDescriptors(promise);
+      await refusal(step(type, { role: "reviewer" }), () => promise);
+      expect(Object.getOwnPropertyDescriptors(promise)).toEqual(before);
+    }
   });
 
   it("row 6: an object with a then is refused and not started", async () => {
