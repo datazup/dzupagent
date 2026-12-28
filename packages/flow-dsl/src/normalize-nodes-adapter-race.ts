@@ -7,7 +7,7 @@
  * from the common-field metadata sweep so it lands on `node.idempotency`.
  */
 
-import type { AdapterRaceNode } from "@dzupagent/flow-ast";
+import { isProviderId, type AdapterRaceNode } from "@dzupagent/flow-ast";
 
 import { DSL_ERROR } from "./errors.js";
 import {
@@ -17,8 +17,6 @@ import {
   reportUnsupportedFields,
 } from "./normalize-value-helpers.js";
 import type { DslDiagnostic } from "./types.js";
-
-type RaceProvider = AdapterRaceNode["providers"][number];
 
 const ADAPTER_RACE_KEYS = new Set<string>([
   ...COMMON_NODE_KEYS,
@@ -34,15 +32,6 @@ const ADAPTER_RACE_KEYS = new Set<string>([
   "idempotency",
   "policy",
   "output",
-]);
-
-const VALID_PROVIDERS = new Set<RaceProvider>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
 ]);
 
 const VALID_REASONING = new Set<NonNullable<AdapterRaceNode["reasoning"]>>([
@@ -77,23 +66,19 @@ export function normalizeAdapterRace(
     typeof raw.instructions === "string" ? raw.instructions : "";
   const output = typeof raw.output === "string" ? raw.output : "";
 
-  let providers: RaceProvider[] = [];
+  let providers: string[] = [];
   if (
     Array.isArray(raw.providers) &&
     raw.providers.length >= 2 &&
-    raw.providers.every(
-      (v): v is RaceProvider =>
-        typeof v === "string" && VALID_PROVIDERS.has(v as RaceProvider)
-    )
+    raw.providers.every(isProviderId)
   ) {
-    providers = raw.providers as RaceProvider[];
+    providers = raw.providers;
   } else {
     diagnostics.push({
       phase: "normalize",
       code: DSL_ERROR.INVALID_NODE_SHAPE,
-      message: `adapter.race.providers must be an array of at least 2 providers from ${[
-        ...VALID_PROVIDERS,
-      ].join("|")}`,
+      message:
+        "adapter.race.providers must be an array of at least 2 provider ids (each a-z, 0-9 and hyphens, first a letter, at most 64 characters)",
       path: `${path}.providers`,
     });
   }

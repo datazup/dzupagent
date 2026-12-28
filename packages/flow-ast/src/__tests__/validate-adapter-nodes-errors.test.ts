@@ -114,9 +114,17 @@ describe("flowNodeSchema — adapter.race error paths", () => {
   it("rejects fewer than 2 valid providers", () => {
     const result = flowNodeSchema.safeParse({
       ...base,
-      providers: ["claude", "not-a-provider"],
+      providers: ["claude", "Not a provider"],
     });
     expect(result.success).toBe(false);
+  });
+
+  it("accepts a provider it does not know", () => {
+    const result = flowNodeSchema.safeParse({
+      ...base,
+      providers: ["claude", "not-a-provider"],
+    });
+    expect(result.success).toBe(true);
   });
 
   it("rejects a non-object input", () => {

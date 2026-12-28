@@ -1,6 +1,6 @@
 # DzupAgent Capability Matrix
 
-Auto-generated on 2026-12-13. Do not edit manually — run `yarn docs:capability-matrix`.
+Auto-generated on 2026-12-27. Do not edit manually — run `yarn docs:capability-matrix`.
 
 ## Package Overview
 
@@ -256,7 +256,7 @@ Auto-generated on 2026-12-13. Do not edit manually — run `yarn docs:capability
 
 ### @dzupagent/flow-ast
 
-**Functions:** checkUnreachableAfterComplete, isPositiveFinitePolicyNumber, normalizePositiveFinitePolicyNumber, isNonNegativeNumber, isPositiveFiniteNumber, isFlowExpression, isFlowTypedCondition, flowChildArrays, walkFlowNodes, walkRawNodes, evaluateFlowTypedCondition
+**Functions:** checkUnreachableAfterComplete, isPositiveFinitePolicyNumber, normalizePositiveFinitePolicyNumber, isNonNegativeNumber, isPositiveFiniteNumber, isProviderId, isFlowExpression, isFlowTypedCondition, flowChildArrays, walkFlowNodes, walkRawNodes, evaluateFlowTypedCondition
 
 **Constants:** UNREACHABLE_AFTER_COMPLETE_CODE, UNREACHABLE_AFTER_COMPLETE_SEVERITY, FLOW_TYPED_CONDITION_CAPABILITY, FLOW_TYPED_CONDITION_FAIL_CLOSED_SHADOW, FLOW_CHILD_NODE_FIELDS, FLOW_BRANCH_CONTAINER_FIELD, FLOW_CHILD_CONTAINER_FIELDS, RAW_STEP_CONTAINER_FIELD, RAW_CHILD_NODE_FIELDS, RAW_SNAKE_CASE_CHILD_FIELD_ALIASES
 

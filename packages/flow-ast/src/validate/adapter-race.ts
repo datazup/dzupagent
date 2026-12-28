@@ -1,18 +1,9 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { AdapterRaceNode, FlowNode } from "../types.js";
 import { describeJsType, joinPath } from "../validation-helpers.js";
 import { validateCommonNodeFields } from "./shared.js";
 import type { SchemaIssue } from "./shared.js";
 
-type RaceProvider = AdapterRaceNode["providers"][number];
-
-const ADAPTER_PROVIDERS = new Set<RaceProvider>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const REASONING_LEVELS = new Set<NonNullable<AdapterRaceNode["reasoning"]>>([
   "low",
   "medium",
@@ -39,21 +30,18 @@ export function validateAdapterRace(
   if (
     !Array.isArray(providersValue) ||
     providersValue.length < 2 ||
-    !providersValue.every(
-      (v): v is RaceProvider =>
-        typeof v === "string" && ADAPTER_PROVIDERS.has(v as RaceProvider)
-    )
+    !providersValue.every(isProviderId)
   ) {
     issues.push({
       path: joinPath(path, "providers"),
       code: "MISSING_REQUIRED_FIELD",
-      message: `adapter.race.providers must be an array of at least 2 providers from ${[
-        ...ADAPTER_PROVIDERS,
-      ].join("|")}, received ${describeJsType(providersValue)}`,
+      message: `adapter.race.providers must be an array of at least 2 provider ids (each a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+        providersValue
+      )}`,
     });
     return null;
   }
-  const providers = providersValue as RaceProvider[];
+  const providers: string[] = providersValue;
 
   const instructions = obj["instructions"];
   if (typeof instructions !== "string" || instructions.length === 0) {

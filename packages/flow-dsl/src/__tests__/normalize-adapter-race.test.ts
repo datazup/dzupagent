@@ -24,6 +24,12 @@ function raceStep(node: Record<string, unknown>): Record<string, unknown> {
   return { "adapter.race": node };
 }
 
+const MINIMAL = {
+  id: "r1",
+  instructions: "Run",
+  output: "out",
+};
+
 describe("normalizeDslDocument — adapter.race wrapper", () => {
   it("round-trips a full adapter.race node with all fields", () => {
     const raw = makeRaw([
@@ -72,11 +78,11 @@ describe("normalizeDslDocument — adapter.race wrapper", () => {
     ).toBe(true);
   });
 
-  it("reports INVALID_NODE_SHAPE for an unknown provider in the list", () => {
+  it("reports INVALID_NODE_SHAPE for a listed provider that is not shaped like an id", () => {
     const raw = makeRaw([
       raceStep({
         id: "r1",
-        providers: ["claude", "cursor"],
+        providers: ["claude", "Cursor"],
         instructions: "Run",
         output: "out",
       }),
@@ -87,6 +93,22 @@ describe("normalizeDslDocument — adapter.race wrapper", () => {
         (d) => d.code === "INVALID_NODE_SHAPE" && d.path?.endsWith(".providers")
       )
     ).toBe(true);
+  });
+
+  it("accepts a provider it does not know", () => {
+    const raw = makeRaw([
+      raceStep({
+        id: "r1",
+        providers: ["claude", "cursor"],
+        instructions: "Run",
+        output: "out",
+      }),
+    ]);
+    const { document, diagnostics } = normalizeDslDocument(raw);
+    expect(diagnostics).toEqual([]);
+    expect(document?.root.nodes[0]).toMatchObject({
+      providers: ["claude", "cursor"],
+    });
   });
 
   it("reports MISSING_REQUIRED_FIELD for missing instructions", () => {
@@ -191,4 +213,63 @@ describe("adapter.race — YAML round-trip", () => {
     expect(result.ok).toBe(true);
     expect(result.document?.root.nodes[0]).toEqual(original);
   });
+});
+
+describe("normalizeDslDocument — adapter.race names an agent by its id", () => {
+  it.each(["pi", "opencode", "cline", "ollama", "my-own-agent"])(
+    "accepts %s, which no list ever held",
+    (id) => {
+      const { document, diagnostics } = normalizeDslDocument(
+        makeRaw([raceStep({ ...MINIMAL, providers: ["claude", id] })])
+      );
+      expect(diagnostics).toEqual([]);
+      const node = document?.root.nodes[0] as AdapterRaceNode | undefined;
+      expect(node?.providers).toEqual(["claude", id]);
+    }
+  );
+
+  it.each([
+    ["an empty string", ""],
+    ["65 characters", "a".repeat(65)],
+    ["an upper-case letter", "Claude"],
+    ["a leading digit", "1agent"],
+    ["a leading hyphen", "-pi"],
+    ["an underscore", "my_agent"],
+    ["a dot", "my.agent"],
+    ["a space", "my agent"],
+    ["a template", "{{ state.agent }}"],
+    ["a trailing line break", "pi\n"],
+    ["the boolean true", true],
+    ["null", null],
+    ["the number 7", 7],
+  ])("reports INVALID_NODE_SHAPE for %s", (_name, id) => {
+    const { diagnostics } = normalizeDslDocument(
+      makeRaw([raceStep({ ...MINIMAL, providers: ["claude", id] })])
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: "INVALID_NODE_SHAPE",
+      path: expect.stringMatching(/\.providers$/),
+      message: expect.stringContaining("provider id"),
+    });
+  });
+});
+
+describe("adapter.race — an id that reads like another YAML type", () => {
+  it.each(["true", "false", "null"])(
+    "is formatted and read back as the string %s",
+    (id) => {
+      const original: AdapterRaceNode = { type: "adapter.race", ...MINIMAL, providers: ["claude", id] };
+      const text = formatDocumentToDsl({
+        dsl: "dzupflow/v1alpha-agent",
+        id: "provider-id-flow",
+        version: 1,
+        root: { type: "sequence", id: "root", nodes: [original] },
+      });
+      const result = canonicalizeDsl(text);
+
+      expect(result.diagnostics).toEqual([]);
+      expect(result.document?.root.nodes[0]).toEqual(original);
+    }
+  );
 });

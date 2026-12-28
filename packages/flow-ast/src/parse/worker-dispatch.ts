@@ -1,3 +1,4 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { WorkerDispatchNode } from "../types.js";
 import {
   type ParseContext,
@@ -6,14 +7,6 @@ import {
   parseCommonNodeFields,
 } from "./shared.js";
 
-const WORKER_PROVIDERS = new Set<WorkerDispatchNode["provider"]>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const COMMAND_SURFACES = new Set<
   NonNullable<WorkerDispatchNode["commandSurface"]>
 >(["none", "code"]);
@@ -41,15 +34,12 @@ export function parseWorkerDispatch(
   }
 
   const provider = obj.provider;
-  if (
-    typeof provider !== "string" ||
-    !WORKER_PROVIDERS.has(provider as WorkerDispatchNode["provider"])
-  ) {
+  if (!isProviderId(provider)) {
     ctx.errors.push({
       code: "WRONG_FIELD_TYPE",
-      message: `worker.dispatch.provider must be one of ${[
-        ...WORKER_PROVIDERS,
-      ].join("|")}, received ${describeJsType(provider)}`,
+      message: `worker.dispatch.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+        provider,
+      )}`,
       pointer: joinPointer(pointer, "provider"),
     });
     return null;
@@ -83,7 +73,7 @@ export function parseWorkerDispatch(
     type: "worker.dispatch",
     ...common,
     dispatchId,
-    provider: provider as WorkerDispatchNode["provider"],
+    provider,
     instructions,
     outputKey,
   };

@@ -1,3 +1,4 @@
+import { isProviderId } from "../policy-numbers.js";
 import type { AdapterRunNode } from "../types.js";
 import {
   type ParseContext,
@@ -6,17 +7,6 @@ import {
   parseCommonNodeFields,
 } from "./shared.js";
 
-const ADAPTER_PROVIDERS = new Set<NonNullable<AdapterRunNode["provider"]>>([
-  "claude",
-  "codex",
-  "gemini",
-  "openai",
-  "openrouter",
-  "openrouter-crush",
-  "qwen",
-  "goose",
-  "crush",
-]);
 const REASONING_LEVELS = new Set<NonNullable<AdapterRunNode["reasoning"]>>([
   "low",
   "medium",
@@ -39,30 +29,25 @@ export function parseAdapterRun(
 ): AdapterRunNode | null {
   const common = parseCommonNodeFields(obj, pointer, ctx);
 
-  // Provider / tags routing: exactly one of the two must be present, and
-  // `provider` (when present) must be a known adapter provider.
+  // Provider / tags routing: at least one of the two must be present, and
+  // `provider` (when present) must have the shape of a provider id.
   const hasTags = obj.tags !== undefined;
   const hasProvider = obj.provider !== undefined;
   let provider: AdapterRunNode["provider"] | undefined;
   let tags: string[] | undefined;
 
   if (hasProvider) {
-    if (
-      typeof obj.provider !== "string" ||
-      !ADAPTER_PROVIDERS.has(
-        obj.provider as NonNullable<AdapterRunNode["provider"]>
-      )
-    ) {
+    if (!isProviderId(obj.provider)) {
       ctx.errors.push({
         code: "WRONG_FIELD_TYPE",
-        message: `adapter.run.provider must be one of ${[
-          ...ADAPTER_PROVIDERS,
-        ].join("|")}, received ${describeJsType(obj.provider)}`,
+        message: `adapter.run.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
+          obj.provider
+        )}`,
         pointer: joinPointer(pointer, "provider"),
       });
       return null;
     }
-    provider = obj.provider as AdapterRunNode["provider"];
+    provider = obj.provider;
   }
 
   if (hasTags) {

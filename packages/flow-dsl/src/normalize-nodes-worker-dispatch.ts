@@ -8,7 +8,7 @@
  * read-only surface and the result is parsed as text unless overridden.
  */
 
-import type { WorkerDispatchNode } from "@dzupagent/flow-ast";
+import { isProviderId, type WorkerDispatchNode } from "@dzupagent/flow-ast";
 
 import { DSL_ERROR } from "./errors.js";
 import {
@@ -35,15 +35,6 @@ const WORKER_DISPATCH_KEYS = new Set<string>([
   "resultSchema",
 ]);
 
-const VALID_PROVIDERS = new Set<WorkerDispatchNode["provider"]>([
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "goose",
-  "crush",
-]);
-
 const VALID_COMMAND_SURFACES = new Set<
   NonNullable<WorkerDispatchNode["commandSurface"]>
 >(["none", "code"]);
@@ -51,15 +42,6 @@ const VALID_COMMAND_SURFACES = new Set<
 const VALID_RESULT_FORMATS = new Set<
   NonNullable<WorkerDispatchNode["resultFormat"]>
 >(["text", "json"]);
-
-function isWorkerProvider(
-  value: unknown,
-): value is WorkerDispatchNode["provider"] {
-  return (
-    typeof value === "string" &&
-    VALID_PROVIDERS.has(value as WorkerDispatchNode["provider"])
-  );
-}
 
 export function normalizeWorkerDispatch(
   raw: Record<string, unknown>,
@@ -99,7 +81,7 @@ export function normalizeWorkerDispatch(
     });
   }
 
-  // provider is required and must be one of the supported CLI providers.
+  // provider is required and must have the shape of a provider id.
   let provider: WorkerDispatchNode["provider"] = "claude";
   if (raw.provider === undefined) {
     diagnostics.push({
@@ -108,15 +90,14 @@ export function normalizeWorkerDispatch(
       message: "worker.dispatch.provider is required",
       path: `${path}.provider`,
     });
-  } else if (isWorkerProvider(raw.provider)) {
+  } else if (isProviderId(raw.provider)) {
     provider = raw.provider;
   } else {
     diagnostics.push({
       phase: "normalize",
       code: DSL_ERROR.INVALID_ENUM_VALUE,
-      message: `worker.dispatch.provider must be one of ${[
-        ...VALID_PROVIDERS,
-      ].join("|")}`,
+      message:
+        "worker.dispatch.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters)",
       path: `${path}.provider`,
     });
   }

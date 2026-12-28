@@ -1,7 +1,8 @@
+import { isProviderId } from "@dzupagent/flow-ast";
+
 import {
   GIT_OBJECT_ID,
   IDENTIFIER,
-  PROVIDERS,
   REVIEWER_CAPABILITIES,
   SHA256,
   STATE_KEY,
@@ -138,7 +139,7 @@ function assertActor(
     role
   );
   const provider = requiredString(raw, "provider", role);
-  if (!PROVIDERS.has(provider)) {
+  if (!isProviderId(provider)) {
     throw new CollabReviewLoopV2Error(`${role}.provider is invalid`);
   }
   if (

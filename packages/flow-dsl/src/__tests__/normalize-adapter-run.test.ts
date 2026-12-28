@@ -28,6 +28,12 @@ function adapterStep(node: Record<string, unknown>): Record<string, unknown> {
   return { "adapter.run": node };
 }
 
+const MINIMAL = {
+  id: "a1",
+  instructions: "Run",
+  output: "result",
+};
+
 describe("normalizeDslDocument — adapter.run wrapper", () => {
   it("round-trips a full explicit-provider adapter.run node with all fields", () => {
     const raw = makeRaw([
@@ -149,11 +155,11 @@ describe("normalizeDslDocument — adapter.run wrapper", () => {
     ).toBe(true);
   });
 
-  it("reports INVALID_ENUM_VALUE for an unknown provider", () => {
+  it("reports INVALID_ENUM_VALUE for a provider that is not shaped like an id", () => {
     const raw = makeRaw([
       adapterStep({
         id: "a1",
-        provider: "cursor",
+        provider: "Cursor",
         instructions: "Run",
         output: "result",
       }),
@@ -164,6 +170,20 @@ describe("normalizeDslDocument — adapter.run wrapper", () => {
         (d) => d.code === "INVALID_ENUM_VALUE" && d.path?.endsWith(".provider")
       )
     ).toBe(true);
+  });
+
+  it("accepts a provider it does not know", () => {
+    const raw = makeRaw([
+      adapterStep({
+        id: "a1",
+        provider: "cursor",
+        instructions: "Run",
+        output: "result",
+      }),
+    ]);
+    const { document, diagnostics } = normalizeDslDocument(raw);
+    expect(diagnostics).toEqual([]);
+    expect(document?.root.nodes[0]).toMatchObject({ provider: "cursor" });
   });
 
   it("reports INVALID_ENUM_VALUE for an unknown reasoning level", () => {
@@ -275,4 +295,91 @@ describe("adapter.run — YAML round-trip", () => {
     expect(result.ok).toBe(true);
     expect(result.document?.root.nodes[0]).toEqual(original);
   });
+});
+
+describe("normalizeDslDocument — adapter.run names an agent by its id", () => {
+  it.each(["pi", "opencode", "cline", "ollama", "my-own-agent"])(
+    "accepts %s, which no list ever held",
+    (id) => {
+      const { document, diagnostics } = normalizeDslDocument(
+        makeRaw([adapterStep({ ...MINIMAL, provider: id })])
+      );
+      expect(diagnostics).toEqual([]);
+      const node = document?.root.nodes[0] as AdapterRunNode | undefined;
+      expect(node?.provider).toEqual(id);
+    }
+  );
+
+  it.each([
+    ["an empty string", ""],
+    ["65 characters", "a".repeat(65)],
+    ["an upper-case letter", "Claude"],
+    ["a leading digit", "1agent"],
+    ["a leading hyphen", "-pi"],
+    ["an underscore", "my_agent"],
+    ["a dot", "my.agent"],
+    ["a space", "my agent"],
+    ["a template", "{{ state.agent }}"],
+    ["a trailing line break", "pi\n"],
+    ["the boolean true", true],
+    ["null", null],
+    ["the number 7", 7],
+  ])("reports INVALID_ENUM_VALUE for %s", (_name, id) => {
+    const { diagnostics } = normalizeDslDocument(
+      makeRaw([adapterStep({ ...MINIMAL, provider: id })])
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: "INVALID_ENUM_VALUE",
+      path: expect.stringMatching(/\.provider$/),
+      message: expect.stringContaining("provider id"),
+    });
+  });
+
+  it.each([
+    ["a provider only", { provider: "claude" }],
+    ["tags only", { tags: ["reasoning"] }],
+    ["both", { provider: "claude", tags: ["reasoning"] }],
+  ])("keeps %s", (_name, selection) => {
+    const { document, diagnostics } = normalizeDslDocument(
+      makeRaw([adapterStep({ ...MINIMAL, ...selection })])
+    );
+    expect(diagnostics).toEqual([]);
+    expect(document?.root.nodes[0]).toEqual({
+      type: "adapter.run",
+      ...MINIMAL,
+      ...selection,
+    });
+  });
+
+  it("reports MISSING_REQUIRED_FIELD, and nothing else, for neither", () => {
+    const { diagnostics } = normalizeDslDocument(
+      makeRaw([adapterStep(MINIMAL)])
+    );
+    expect(diagnostics).toMatchObject([
+      {
+        code: "MISSING_REQUIRED_FIELD",
+        path: expect.stringMatching(/\.provider$/),
+      },
+    ]);
+  });
+});
+
+describe("adapter.run — an id that reads like another YAML type", () => {
+  it.each(["true", "false", "null"])(
+    "is formatted and read back as the string %s",
+    (id) => {
+      const original: AdapterRunNode = { type: "adapter.run", ...MINIMAL, provider: id };
+      const text = formatDocumentToDsl({
+        dsl: "dzupflow/v1alpha-agent",
+        id: "provider-id-flow",
+        version: 1,
+        root: { type: "sequence", id: "root", nodes: [original] },
+      });
+      const result = canonicalizeDsl(text);
+
+      expect(result.diagnostics).toEqual([]);
+      expect(result.document?.root.nodes[0]).toEqual(original);
+    }
+  );
 });

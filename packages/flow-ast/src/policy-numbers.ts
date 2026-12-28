@@ -1,5 +1,6 @@
 /**
- * Shared numeric policy guards (DZUPAGENT-CODE-M-06).
+ * Shared numeric policy guards (DZUPAGENT-CODE-M-06), and the shape check of a
+ * provider id ({@link isProviderId}), shared for the same reason.
  *
  * Neutral module consumed by BOTH the parser (`parse/agent.ts`) and the
  * validator (`validate/agent.ts`) so they cannot drift on what counts as a
@@ -55,4 +56,15 @@ export function isNonNegativeNumber(value: unknown): value is number {
  */
 export function isPositiveFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * True when `value` has the shape of a provider id: lower-case letters, digits
+ * and hyphens, first a letter, at most 64 characters. The rule for the
+ * `provider` / `providers` of `worker.dispatch`, `adapter.run`, `adapter.race`
+ * and `adapter.parallel`. It does not say that such a provider exists: that is
+ * decided by the host that runs the flow.
+ */
+export function isProviderId(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(value);
 }
