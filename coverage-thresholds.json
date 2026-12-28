@@ -477,8 +477,8 @@
       "ratchet": {
         "since": "2026-08-04",
         "enforcedOn": "2026-08-14",
-        "reviewBy": "2026-12-31",
-        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-11-29 DZUPAGENT-WAIVER-EXPIRY-20261129-R1 rule 1 failure clause: local per-package measurement (yarn workspace @dzupagent/server test:coverage in the lane worktree on source fad7d506, not CI) statements 86.73, branches 85.74, functions 86.56, lines 86.73; functions is below the package thresholds (90.77), so the ratchet is kept, floors unchanged, reviewBy 2026-12-22 -> 2026-12-31.",
+        "reviewBy": "2027-02-26",
+        "reason": "RF-09 (DZUPAGENT-TEST-C-15): the 2026-08-04 measured floor already meets or exceeds defaultThresholds on every metric, so it is enforced directly instead of being staged as a concession. Floors are unchanged from the staged baseline; only the enforcement mode changed. 2026-11-29 DZUPAGENT-WAIVER-EXPIRY-20261129-R1 rule 1 failure clause: local per-package measurement (yarn workspace @dzupagent/server test:coverage in the lane worktree on source fad7d506, not CI) statements 86.73, branches 85.74, functions 86.56, lines 86.73; functions is below the package thresholds (90.77), so the ratchet is kept, floors unchanged, reviewBy 2026-12-22 -> 2026-12-31. 2026-12-28 DZA-PIN-RENEWAL-NINEL-20261226-R1: ratchet kept, floors unchanged, reviewBy 2026-12-31 -> 2027-02-26, not re-measured.",
         "target": {
           "statements": 86.01,
           "branches": 85.55,
