@@ -41,7 +41,9 @@ function createInjectedChild(): InjectedChild {
   child.stdin = new PassThrough();
   child.exitCode = null;
   child.signalCode = null;
-  child.pid = Math.floor(Math.random() * 10_000) + 1;
+  // Above every operating-system process id limit: cleanup signals the group of this id through the
+  // default signal function, and a random low id could be a real process group (or -1: every process).
+  child.pid = 2_000_000_000;
   child.kill = vi.fn();
   return child;
 }

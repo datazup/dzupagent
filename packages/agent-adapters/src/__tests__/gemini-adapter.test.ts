@@ -162,25 +162,31 @@ describe('GeminiCLIAdapter', () => {
     expect(args).toContain('auto_edit')
   })
 
-  it('emits fallback adapter:completed when provider stream has no completed record', async () => {
+  it('emits adapter:failed and no completion when provider stream has no completed record', async () => {
     mockSpawnAndStreamJsonl.mockImplementation(async function* () {
       yield { type: 'message', content: 'still running' }
     })
 
     const adapter = new GeminiCLIAdapter()
-    const events = await collectEvents(adapter.execute({ prompt: 'x' }))
+    const stream = adapter.execute({ prompt: 'x' })
+    const types: string[] = []
+    let failedCode: string | undefined
+    await expect((async () => {
+      for await (const event of stream) {
+        types.push(event.type)
+        if (event.type === 'adapter:failed') failedCode = event.code
+      }
+    })()).rejects.toMatchObject({
+      code: 'ADAPTER_EXECUTION_FAILED',
+      context: expect.objectContaining({ reason: 'native_terminal_missing' }),
+    })
 
-    expect(events.map((e) => e.type)).toEqual([
+    expect(types).toEqual([
       'adapter:started',
       'adapter:message',
-      'adapter:completed',
+      'adapter:failed',
     ])
-    const completed = events[events.length - 1]
-    expect(completed?.type).toBe('adapter:completed')
-    if (completed?.type === 'adapter:completed') {
-      expect(completed.result).toBe('')
-      expect(completed.durationMs).toBeGreaterThanOrEqual(0)
-    }
+    expect(failedCode).toBe('ADAPTER_EXECUTION_FAILED')
   })
 
   it('does not emit synthetic adapter:completed after provider adapter:failed event', async () => {

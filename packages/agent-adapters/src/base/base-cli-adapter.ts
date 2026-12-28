@@ -251,16 +251,32 @@ export abstract class BaseCliAdapter implements AgentCLIAdapter {
       // Flush any pending events emitted by the resolver after the stream ended.
       for (const evt of pendingEvents.splice(0)) yield evt;
 
-      // Synthesise adapter:completed when the stream ended without a terminal.
+      // A stream that ended with neither a completed nor a failed event is a
+      // failure: the process exited 0 without its final record (a cut-off
+      // stream, or a CLI version that changed its output). It is handled like
+      // a captured runner error, so the rethrow rule below applies to it.
       if (!flags.hasCompleted && !flags.hasFailed) {
+        captured.error ??= this.normalizeError(
+          new ForgeError({
+            code: "ADAPTER_EXECUTION_FAILED",
+            message: `Provider '${this.providerId}' stream ended without a final event (no completed or failed record)`,
+            recoverable: false,
+            context: {
+              providerId: this.providerId,
+              reason: "native_terminal_missing",
+              durationMs: Date.now() - startTime,
+            },
+          })
+        );
+        flags.hasFailed = true;
         await rawPersistence.pending;
         yield withCorrelationId(
           {
-            type: "adapter:completed",
+            type: "adapter:failed",
             providerId: this.providerId,
             sessionId,
-            result: "",
-            durationMs: Date.now() - startTime,
+            error: captured.error.message,
+            code: captured.error.code,
             timestamp: Date.now(),
           },
           input.correlationId

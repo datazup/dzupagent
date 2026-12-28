@@ -133,20 +133,31 @@ describe('BaseCliAdapter.execute() — path-level tests', () => {
       }
     })
 
-    it('synthesizes an adapter:completed event when the JSONL stream ends without yielding one', async () => {
-      // Stream ends without any 'completed' record — the base class must
-      // synthesize a completed event so consumers always receive a terminal.
+    it('fails when the JSONL stream ends without a completed or failed record', async () => {
+      // Stream ends without any final record: the base class reports a
+      // failure and never invents a completion.
       mockSpawnAndStreamJsonl.mockImplementation(async function* () {
         yield { type: 'message', content: 'partial output' }
         // No 'completed' record
       })
 
       const adapter = new TestCliAdapter()
-      const events = await collectEvents(adapter.execute({ prompt: 'work' }))
+      const stream = adapter.execute({ prompt: 'work' })
+      const events: AgentEvent[] = []
+      let thrown: unknown
+      try {
+        for await (const event of stream) events.push(event)
+      } catch (error) {
+        thrown = error
+      }
 
-      const completed = events.find((e) => e.type === 'adapter:completed')
-      expect(completed).toBeDefined()
-      expect(events.filter((e) => e.type === 'adapter:failed')).toHaveLength(0)
+      expect(events.filter((e) => e.type === 'adapter:completed')).toHaveLength(0)
+      expect(events.filter((e) => e.type === 'adapter:failed')).toHaveLength(1)
+      expect(events.at(-1)).toMatchObject({ type: 'adapter:failed', code: 'ADAPTER_EXECUTION_FAILED' })
+      expect(thrown).toMatchObject({
+        code: 'ADAPTER_EXECUTION_FAILED',
+        context: expect.objectContaining({ reason: 'native_terminal_missing' }),
+      })
     })
 
     it('propagates correlationId onto every emitted event', async () => {
@@ -685,16 +696,19 @@ describe('BaseCliAdapter.execute() — path-level tests', () => {
   // -------------------------------------------------------------------------
 
   describe('edge cases', () => {
-    it('handles an empty JSONL stream by emitting started and synthetic completed', async () => {
+    it('handles an empty JSONL stream by emitting started and one failed event', async () => {
       mockSpawnAndStreamJsonl.mockImplementation(async function* () {
         // yields nothing
       })
 
       const adapter = new TestCliAdapter()
-      const events = await collectEvents(adapter.execute({ prompt: 'empty stream' }))
-      const types = events.map((e) => e.type)
+      const stream = adapter.execute({ prompt: 'empty stream' })
+      const types: string[] = []
+      await expect((async () => {
+        for await (const event of stream) types.push(event.type)
+      })()).rejects.toMatchObject({ code: 'ADAPTER_EXECUTION_FAILED' })
 
-      expect(types).toEqual(['adapter:started', 'adapter:completed'])
+      expect(types).toEqual(['adapter:started', 'adapter:failed'])
     })
 
     it('artifact watcher is stopped in the finally block even when spawn throws', async () => {

@@ -17,6 +17,8 @@ export const DEFAULT_CLI_RUNTIME_LIMITS: CliRuntimeLimits = Object.freeze({
 })
 
 export type MalformedLinePolicy = 'skip' | 'error'
+/** Answer of a process-group probe. Only `gone` is a proof; every doubt is `not_proven_gone`. */
+export type CliProcessGroupState = 'gone' | 'not_proven_gone'
 export type CliStdoutMode = 'jsonl' | 'text'
 
 export interface CliRunSpecification {
@@ -84,6 +86,13 @@ export interface CliRuntimeDependencies {
   readonly spawn?: ((command: string, args: readonly string[], options: SpawnOptions) => ChildProcess) | undefined
   readonly platform?: NodeJS.Platform | undefined
   readonly killProcessTree?: ((child: ChildProcess, signal: NodeJS.Signals) => void) | undefined
+  /**
+   * Answers whether the process group of the child is proven gone. It is used only when a cancel, a time
+   * limit or an output overflow stops a run in verified mode. Injected together with `killProcessTree`
+   * it selects the simulated mode, where only the two injected functions are called. With a native spawn
+   * and no `killProcessTree` it replaces the default probe. In every other case it is ignored.
+   */
+  readonly probeProcessGroup?: ((child: ChildProcess) => CliProcessGroupState) | undefined
   readonly setTimer?: typeof setTimeout | undefined
   readonly clearTimer?: typeof clearTimeout | undefined
   readonly onDiagnostic?: ((diagnostic: CliRuntimeDiagnostic) => void) | undefined
