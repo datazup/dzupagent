@@ -112,14 +112,15 @@ steps:
 `;
 const ADAPTER_V2_TEXT = `dsl: dzupflow/v2
 id: role-text
-version: 1
+version: 2.0.0
 steps:
   - id: run
     use: adapter.run@1
     with:
       role: reviewer
       instructions: Do it.
-      output: runOut
+    save:
+      result: state.runOut
 `;
 
 describe("a step with only a role", () => {
@@ -213,7 +214,9 @@ describe("how often the resolver is asked", () => {
       ["b", { nodeType: "adapter.run" }],
       ["a", { nodeType: "worker.dispatch" }],
     ]);
-    expect(lowered(result).every((a) => a["provider"] === "codex")).toBe(true);
+    expect(lowered(result).map((a) => a["provider"])).toEqual(
+      Array<string>(4).fill("codex")
+    );
     expect(JSON.stringify(success(result).artifact)).not.toContain('"role"');
   });
 });
@@ -390,12 +393,13 @@ describe("reasoningEffort of worker.dispatch", () => {
 describe("what stays as it was", () => {
   it("a step with neither provider, tags nor role is refused at stage 1", async () => {
     const c = compiler(() => FULL);
-    expect(codes(await c.compile(flow(worker({}))))).toEqual([
-      ["WRONG_FIELD_TYPE", 1],
-    ]);
-    expect(codes(await c.compile(flow(adapter({}))))).toEqual([
-      ["WRONG_FIELD_TYPE", 1],
-    ]);
+    for (const step of [worker({}), adapter({})]) {
+      // EMPTY_BODY follows because the refused step is left out
+      expect(codes(await c.compile(flow(step)))).toEqual([
+        ["WRONG_FIELD_TYPE", 1],
+        ["EMPTY_BODY", 2],
+      ]);
+    }
   });
 
   it("an agent step with a profile and no registry still only warns", async () => {

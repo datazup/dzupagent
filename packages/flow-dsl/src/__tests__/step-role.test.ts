@@ -32,14 +32,15 @@ const REST: Record<RoleStep["type"], Record<string, unknown>> = {
 const TYPES = Object.keys(REST) as RoleStep["type"][];
 
 function normalized(type: RoleStep["type"], fields: Record<string, unknown>) {
-  const { document, diagnostics } = normalizeDslDocument({
+  const { document, partialDocument, diagnostics } = normalizeDslDocument({
     dsl: "dzupflow/v1",
     id: "role-flow",
     version: 1,
     steps: [{ [type]: { ...REST[type], ...fields } }],
   });
   return {
-    node: document?.root.nodes[0] as RoleStep | undefined,
+    // with a diagnostic the document is only a partial one
+    node: (document ?? partialDocument)?.root.nodes[0] as RoleStep | undefined,
     found: diagnostics.map((d) => [d.code, d.path]),
     messages: diagnostics.map((d) => d.message),
   };
@@ -93,6 +94,7 @@ describe.each(TYPES)("role on %s in flow text", (type) => {
   ])("reports %s at the role itself", (_name, role) => {
     for (const more of [{}, { provider: "codex" }]) {
       const { node, found } = normalized(type, { ...more, role });
+      expect(node?.type).toBe(type);
       expect(found).toHaveLength(1);
       expect(found[0]?.[0]).toBe("INVALID_NODE_SHAPE");
       expect(found[0]?.[1]).toMatch(/\.role$/);
@@ -134,7 +136,8 @@ describe.each(TYPES)("role on %s in flow text", (type) => {
       expect(again.role).toBe(role);
       expect(again).toEqual(node);
       const canonical = canonicalizeDsl(text);
-      expect(canonical.ok && canonical.canonicalDsl).toBe(text);
+      if (!canonical.ok) throw new Error(JSON.stringify(canonical.diagnostics));
+      expect(formatDocumentToDsl(canonical.document)).toBe(text);
     }
   );
 
@@ -177,14 +180,15 @@ describe("role on adapter.run@1 in dzupflow/v2 text", () => {
   it("reaches the canonical document", () => {
     const step = stepOf(`dsl: dzupflow/v2
 id: role-v2
-version: 1
+version: 2.0.0
 steps:
   - id: review
     use: adapter.run@1
     with:
       role: reviewer
       instructions: Review the change.
-      output: review
+    save:
+      result: state.review
 `);
     expect(step).toMatchObject({ type: "adapter.run", role: "reviewer" });
     expect(Object.keys(step)).not.toContain("provider");

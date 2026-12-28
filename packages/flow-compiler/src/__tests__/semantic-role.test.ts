@@ -113,9 +113,12 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       step(type, { role, provider: "claude" }),
       ask
     );
+    // EMPTY_BODY follows because the refused step is left out
     expect(errors.map((e) => [e.code, e.category])).toEqual([
       ["MISSING_REQUIRED_FIELD", "shape"],
+      ["EMPTY_BODY", "shape"],
     ]);
+    expect(errors[0]?.nodePath).toMatch(/\.role$/);
     expect([...roleErrors, ...roleWarnings]).toEqual([]);
     expect(ask).not.toHaveBeenCalled();
   });
