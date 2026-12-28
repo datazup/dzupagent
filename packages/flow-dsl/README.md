@@ -1189,19 +1189,22 @@ An `adapter.run` or `worker.dispatch` step can name a `role` in place of a
 provider and model. The host that compiles the flow says what the role means:
 
 ```yaml
-- adapter.run: # the role gives provider, model, reasoning and persona
+# The role gives provider, model, reasoning and persona.
+- adapter.run:
     id: review
     role: reviewer
     instructions: Review the change.
     output: review
-- worker.dispatch: # the role gives the rest, the effort is fixed here
+# The role gives provider and model; the effort is fixed here.
+- worker.dispatch:
     id: fix
     dispatchId: fix
     role: implementer
     reasoningEffort: high
     instructions: Fix the findings.
     outputKey: fix
-- adapter.run: # no role: provider and model as written
+# No role: provider and model as written.
+- adapter.run:
     id: summary
     provider: codex
     model: example-model
