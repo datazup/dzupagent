@@ -1,0 +1,43 @@
+{
+  "source": "plan/evidence/handshake-results-20261225.jsonl line 3 (sent 1), recorded 2026-12-25; the `initialize` answer of the installed agent, nothing else was sent",
+  "label": "goose",
+  "elapsedMs": 2164,
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": {
+      "name": "goose",
+      "version": "1.64.0"
+    },
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": {
+        "image": true,
+        "audio": false,
+        "embeddedContext": true
+      },
+      "mcpCapabilities": {
+        "http": true,
+        "sse": false
+      },
+      "sessionCapabilities": {
+        "list": {},
+        "delete": {},
+        "close": {}
+      },
+      "auth": {},
+      "_meta": {
+        "goose": {
+          "recipeParameterScopes": {},
+          "localInference": {}
+        }
+      }
+    },
+    "authMethods": [
+      {
+        "id": "goose-provider",
+        "name": "Configure Provider"
+      }
+    ]
+  },
+  "otherTopLevelKeys": []
+}

@@ -13,3 +13,4 @@ export type AdapterProviderId =
   | 'pi'
   | 'opencode'
   | 'cline'
+  | 'acp'

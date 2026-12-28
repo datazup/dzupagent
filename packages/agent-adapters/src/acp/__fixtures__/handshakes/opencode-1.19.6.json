@@ -1,0 +1,36 @@
+{
+  "source": "plan/evidence/handshake-results-20261225.jsonl line 2 (sent 1), recorded 2026-12-25; the `initialize` answer of the installed agent, nothing else was sent",
+  "label": "opencode",
+  "elapsedMs": 9491,
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": {
+      "name": "OpenCode",
+      "version": "1.19.6"
+    },
+    "agentCapabilities": {
+      "loadSession": true,
+      "mcpCapabilities": {
+        "http": true,
+        "sse": true
+      },
+      "promptCapabilities": {
+        "embeddedContext": true,
+        "image": true
+      },
+      "sessionCapabilities": {
+        "close": {},
+        "fork": {},
+        "list": {},
+        "resume": {}
+      }
+    },
+    "authMethods": [
+      {
+        "id": "opencode-login",
+        "name": "Login with opencode"
+      }
+    ]
+  },
+  "otherTopLevelKeys": []
+}

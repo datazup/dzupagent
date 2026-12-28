@@ -1,0 +1,50 @@
+{
+  "source": "plan/evidence/handshake-results-20261225.jsonl line 5 (sent 1), recorded 2026-12-25; the `initialize` answer of the installed agent, nothing else was sent",
+  "label": "junie",
+  "elapsedMs": 13200,
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": {
+      "name": "@jetbrains/junie",
+      "version": "26.11.4 (4231.3)",
+      "title": "Junie"
+    },
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": {
+        "audio": false,
+        "image": true,
+        "embeddedContext": true
+      },
+      "mcpCapabilities": {
+        "http": true,
+        "sse": true
+      },
+      "sessionCapabilities": {
+        "fork": {},
+        "list": {},
+        "resume": {},
+        "delete": {},
+        "close": {},
+        "additionalDirectories": {}
+      },
+      "auth": {
+        "logout": {}
+      },
+      "providers": {},
+      "_meta": {
+        "authStatus": {}
+      }
+    },
+    "authMethods": [
+      {
+        "id": "jetbrains-account",
+        "type": "agent",
+        "name": "Junie Account"
+      }
+    ]
+  },
+  "otherTopLevelKeys": [
+    "_meta"
+  ]
+}

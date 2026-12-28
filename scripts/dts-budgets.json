@@ -25,7 +25,7 @@
       "minDeclarationFiles": 200,
       "minDeclarationBytes": 450000,
       "maxDeclarationFiles": 341,
-      "maxDeclarationBytes": 765115,
+      "maxDeclarationBytes": 813533,
       "maxDeclarationMapFiles": 0,
       "maxDeclarationMapBytes": 0,
       "$cliTerminalGroupStop20261226Admission": "Re-pinned maxDeclarationBytes 764472->765115 on 2026-12-26 under admission DZA-CLI-TERMINAL-GROUP-STOP-USER1-20261226-R1 (Workspace Docs main c41367d5; it names this file as a conditional path for exactly this case). A fresh strict-ci build:verify at the pin 26318d4e33eb52c71153ffd95f9d99087e985f11 measured 283 files / 764424 bytes and passed; the candidate measured exactly 283 files / 765115 bytes (declarationInputSha256 04dbb787887b2d163acf160ac205a8b06a3c3a083ff2278bfd9a648604a8f73a). The 691 bytes are the new optional runner dependency probeProcessGroup, its type CliProcessGroupState and their comments in cli-runtime/types.d.ts; the new module cli-runtime/process-group.ts is internal and its declaration file is pruned. File cap unchanged. Zero slack; not a general growth license.",

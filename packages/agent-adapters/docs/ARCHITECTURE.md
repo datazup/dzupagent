@@ -9,6 +9,7 @@ This document supplements the root `ARCHITECTURE.md` with package-specific detai
 | `.`                 | Root compatibility barrel — broad export surface for legacy consumers           |
 | `./codex-goal-control` | Source-observed Codex App Server goal capability and admitted lifecycle companion |
 | `./providers`       | Provider adapter contracts, concrete adapters, registry primitives, and helpers |
+| `./acp`             | Experimental ACP v1 client adapter; the host passes the launcher, no default launcher |
 | `./orchestration`   | Multi-agent orchestration, sessions, context routing, and integration bridge    |
 | `./workflow`        | Workflow DSL builder, resolver, and validator                                   |
 | `./http`            | HTTP handler, request schemas, and rate limiting                                |

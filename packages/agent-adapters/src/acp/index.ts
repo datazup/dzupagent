@@ -1,0 +1,76 @@
+export { AcpError, type AcpErrorCode } from './errors.js'
+export {
+  ACP_INSTANCE_OPTION,
+  ACP_KEEP_SESSION_OPTION,
+  DEFAULT_MAX_SESSIONS,
+  AcpAdapter,
+  type AcpAdapterOptions,
+  type AcpInstanceSelection,
+} from './acp-adapter.js'
+export {
+  AcpUpdateMapper,
+  isStopReason,
+  refusalOutcome,
+  permissionInteractionEvent,
+  permissionResolvedEvent,
+  type AcpCompletedEvent,
+  type AcpExecutionEvent,
+  type AcpFailedEvent,
+  type AcpMapperContext,
+  type AcpPermissionOption,
+  type AcpStopReason,
+  type AcpTerminalEvent,
+  type AcpTurnState,
+} from './event-mapping.js'
+export {
+  ACP_INSTANCE_SCHEMA,
+  ACP_ROLE_ORDER,
+  AcpInstanceRefusal,
+  acpInstanceDigest,
+  normalizeSha256,
+  parseAcpInstanceRecord,
+  resolveInstanceEnv,
+  roleWithinCeiling,
+  sha256OfExecutable,
+  verifyAcpInstance,
+  type AcpAgentInstanceRecord,
+  type AcpBilling,
+  type AcpBoundFile,
+  type AcpInstanceLimits,
+  type AcpInstanceEnv,
+  type AcpInstanceParse,
+  type AcpInstanceRequest,
+  type AcpRefusalReason,
+  type AcpRoleCeiling,
+  type AcpVerifiedInstance,
+} from './instance.js'
+export {
+  STDERR_TAIL_BYTES,
+  StderrTail,
+  buildPlainLauncherEnv,
+  createPlainAcpLauncher,
+  type PlainLauncherOptions,
+  type AcpLimits,
+  type AcpSessionSpec,
+  type AcpLaunchRequest,
+  type AcpLauncher,
+  type AcpProcess,
+} from './launcher.js'
+export {
+  DEFAULT_SETUP_TIMEOUT_MS,
+  MAX_SETUP_TIMEOUT_MS,
+  AcpSession,
+  type AcpRole,
+  type AcpSessionOptions,
+  type AcpTurn,
+} from './session.js'
+export {
+  ACP_PROBE_SCHEMA,
+  probeAcpInstance,
+  summarizeInitialize,
+  type AcpCapabilitySummary,
+  type AcpInitializeSummary,
+  type AcpProbeOptions,
+  type AcpProbeRecord,
+} from "./probe.js";
+export { EXIT as DZUP_ACP_EXIT, buildLaneResult, main as dzupAcpMain } from "./cli.js";

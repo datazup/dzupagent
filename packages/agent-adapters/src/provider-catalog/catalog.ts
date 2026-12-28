@@ -70,7 +70,7 @@ function postureRef(id: string): CatalogEntry['posture'] {
 }
 
 /** Shipped SDK seams, deliberately excluded from product and HTTP execution. */
-function sdkHost(
+export function sdkHost(
   providerId: AdapterProviderId, displayName: string, repo: string,
   capabilityProfile: ProviderCatalogEntry['capabilityProfile'],
   toolControlSupport: ProviderToolControlSupport,
@@ -497,4 +497,4 @@ export const PROVIDER_CATALOG = {
     emitsToolCalls: true, executesToolLoop: true, supportsStreaming: true, supportsCostUsage: false,
     nativeToolControls: { mode: true, allowlist: false, blocklist: false },
   }, { mode: 'native', allowlist: 'none', blocklist: 'none' }, 'native', '22.0.0'),
-} satisfies Record<AdapterProviderId, ProviderCatalogEntry>
+} satisfies Record<Exclude<AdapterProviderId, 'acp'>, ProviderCatalogEntry>

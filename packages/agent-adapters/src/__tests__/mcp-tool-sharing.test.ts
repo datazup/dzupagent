@@ -165,6 +165,10 @@ describe('MCPToolSharingBridge', () => {
       expect('systemPromptTools' in crushConfig).toBe(true)
     })
 
+    it('does not project shared tools into the ACP transport', () => {
+      expect(() => bridge.buildAdapterToolConfig('acp')).toThrow('MCP tool sharing is not implemented for acp')
+    })
+
     describe('mcpMode discriminator', () => {
       let warnSpy: ReturnType<typeof vi.spyOn>
 

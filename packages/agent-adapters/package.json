@@ -3,6 +3,9 @@
   "version": "0.2.0",
   "type": "module",
   "description": "AI agent CLI/SDK adapters for DzupAgent, including optional Pi, OpenCode, and Cline SDK hosts",
+  "bin": {
+    "dzup-acp": "dist-bin/dzup-acp.mjs"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -17,6 +20,10 @@
     "./providers": {
       "types": "./dist/providers.d.ts",
       "import": "./dist/providers.js"
+    },
+    "./acp": {
+      "types": "./dist/acp/index.d.ts",
+      "import": "./dist/acp/index.js"
     },
     "./orchestration": {
       "types": "./dist/orchestration.d.ts",
@@ -112,6 +119,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.16.1",
     "@dzupagent/adapter-rules": "0.1.0",
     "@dzupagent/adapter-types": "0.2.0",
     "@dzupagent/agent": "0.2.0",
@@ -161,7 +169,8 @@
     "zod": "^4.3.6"
   },
   "files": [
-    "dist"
+    "dist",
+    "dist-bin"
   ],
   "license": "MIT",
   "publishConfig": {

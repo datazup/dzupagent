@@ -111,7 +111,9 @@ export class ProviderNotRunnableError extends Error {
 /** Refuses an unknown provider or one that lacks `runnable: true` plus a qualification receipt id. */
 export function assertProviderRunnable(
   providerId: string,
-  entry: ProviderCatalogEntry | undefined = PROVIDER_CATALOG[providerId as AdapterProviderId],
+  entry: ProviderCatalogEntry | undefined = Object.hasOwn(PROVIDER_CATALOG, providerId)
+    ? PROVIDER_CATALOG[providerId as keyof typeof PROVIDER_CATALOG]
+    : undefined,
 ): asserts entry is ProviderCatalogEntry {
   if (entry?.runnable !== true || !hasReceipt(entry.qualificationReceiptId)) {
     throw new ProviderNotRunnableError(providerId)

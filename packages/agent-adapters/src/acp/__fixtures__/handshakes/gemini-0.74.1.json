@@ -1,0 +1,47 @@
+{
+  "source": "plan/evidence/handshake-results-20261225.jsonl line 11 (sent 1), recorded 2026-12-25; the `initialize` answer of the installed agent, nothing else was sent",
+  "label": "gemini",
+  "elapsedMs": 62805,
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": {
+      "name": "gemini-cli",
+      "title": "Gemini CLI",
+      "version": "0.74.1"
+    },
+    "agentCapabilities": {
+      "loadSession": true,
+      "sessionCapabilities": {
+        "close": {}
+      },
+      "promptCapabilities": {
+        "image": true,
+        "audio": true,
+        "embeddedContext": true
+      },
+      "mcpCapabilities": {
+        "http": true,
+        "sse": true
+      }
+    },
+    "authMethods": [
+      {
+        "id": "oauth-personal",
+        "name": "Log in with Google"
+      },
+      {
+        "id": "gemini-api-key",
+        "name": "Gemini API key"
+      },
+      {
+        "id": "vertex-ai",
+        "name": "Vertex AI"
+      },
+      {
+        "id": "gateway",
+        "name": "AI API Gateway"
+      }
+    ]
+  },
+  "otherTopLevelKeys": []
+}

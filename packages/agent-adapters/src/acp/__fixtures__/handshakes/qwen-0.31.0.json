@@ -1,0 +1,49 @@
+{
+  "source": "plan/evidence/handshake-results-20261225.jsonl line 1 (sent 1), recorded 2026-12-25; the `initialize` answer of the installed agent, nothing else was sent",
+  "label": "qwen",
+  "elapsedMs": 19055,
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": {
+      "name": "qwen-code",
+      "title": "Qwen Code",
+      "version": "0.31.0"
+    },
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": {
+        "image": true,
+        "audio": true,
+        "embeddedContext": true
+      },
+      "sessionCapabilities": {
+        "delete": {},
+        "close": {},
+        "fork": {},
+        "list": {},
+        "resume": {}
+      },
+      "mcpCapabilities": {
+        "sse": true,
+        "http": true
+      },
+      "_meta": {
+        "imageCapability": {
+          "autoHandlesWrongModel": true,
+          "maxBytes": 10380902,
+          "maxImagesPerTurn": 4
+        },
+        "automaticMemory": {
+          "optOut": true
+        }
+      }
+    },
+    "authMethods": [
+      {
+        "id": "openai",
+        "name": "Use OpenAI API key"
+      }
+    ]
+  },
+  "otherTopLevelKeys": []
+}

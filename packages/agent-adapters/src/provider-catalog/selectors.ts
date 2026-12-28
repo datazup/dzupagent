@@ -1,6 +1,22 @@
 import type { AdapterMonitorStatus, AdapterProviderId } from '../types.js'
-import { PROVIDER_CATALOG, type ProviderCatalogEntry } from './catalog.js'
-import { assertProviderRunnable } from './runtime-validation.js'
+import { PROVIDER_CATALOG, sdkHost, type ProviderCatalogEntry } from './catalog.js'
+import { ProviderNotRunnableError, assertProviderRunnable } from './runtime-validation.js'
+
+/**
+ * ACP client entry: experimental and unqualified (no receipt, so never runnable). It is kept
+ * out of PROVIDER_CATALOG so the product, HTTP and run-time provider lists never see it;
+ * `getProviderCapabilities('acp')` is the one lookup that returns it. The agent behind the
+ * `acp` transport is data (an instance record), not a catalog entry.
+ */
+export const ACP_PROVIDER_ENTRY: ProviderCatalogEntry = sdkHost(
+  'acp', 'ACP client (@agentclientprotocol/sdk)', 'agentclientprotocol/agent-client-protocol',
+  {
+    supportsResume: false, supportsFork: false, supportsToolCalls: true, emitsToolCalls: true,
+    executesToolLoop: true, supportsStreaming: true, supportsCostUsage: false,
+    nativeToolControls: { mode: false, allowlist: false, blocklist: false },
+  },
+  { mode: 'none', allowlist: 'none', blocklist: 'none' }, 'none',
+)
 
 export const HTTP_ROUTABLE_PROVIDER_IDS = Object.freeze(
   (Object.entries(PROVIDER_CATALOG) as Array<[AdapterProviderId, ProviderCatalogEntry]>)
@@ -39,13 +55,19 @@ export function selectProviderForExecution(
   catalog: Readonly<Record<string, ProviderCatalogEntry>> = PROVIDER_CATALOG,
 ): ProviderCatalogEntry {
   const entry = Object.hasOwn(catalog, id) ? catalog[id] : undefined
+  // The validator's default argument would substitute the canonical entry for an undefined one: a caller's own
+  // catalog that lacks the id must refuse here, not pass on the canonical entry and return undefined.
+  if (entry === undefined) throw new ProviderNotRunnableError(id)
   assertProviderRunnable(id, entry)
   return entry
 }
 
 /** Returns capabilities for a given provider ID, or undefined if unknown. */
 export function getProviderCapabilities(id: string): ProviderCatalogEntry | undefined {
-  return PROVIDER_CATALOG[id as AdapterProviderId]
+  if (id === 'acp') return ACP_PROVIDER_ENTRY
+  return Object.hasOwn(PROVIDER_CATALOG, id)
+    ? PROVIDER_CATALOG[id as keyof typeof PROVIDER_CATALOG]
+    : undefined
 }
 
 /** Returns the default idle monitor status implied by provider catalog metadata. */

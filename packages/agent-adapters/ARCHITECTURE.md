@@ -133,6 +133,7 @@ Published package subpaths (`package.json` `exports`):
 - `.`
 - `./codex-goal-control`
 - `./providers`
+- `./acp`
 - `./orchestration`
 - `./workflow`
 - `./http`

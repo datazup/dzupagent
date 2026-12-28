@@ -25,7 +25,7 @@ describe("model capability catalog", () => {
   it("every entry's route exists in PROVIDER_CATALOG", () => {
     for (const entry of MODEL_CAPABILITY_CATALOG) {
       const { providerId, backend } = MODEL_CAPABILITY_ROUTE_PROVIDERS[entry.route];
-      const provider = PROVIDER_CATALOG[providerId];
+      const provider = PROVIDER_CATALOG[providerId as keyof typeof PROVIDER_CATALOG];
       expect(provider, entry.route).toBeDefined();
       expect(provider.coordinates.backend, entry.route).toBe(backend);
       // A seeded entry cites the same receipt that makes its provider runnable.

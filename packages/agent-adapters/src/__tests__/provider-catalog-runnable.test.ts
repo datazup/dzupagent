@@ -10,7 +10,9 @@ import {
   assertProviderRunnable,
 } from '../provider-catalog/runtime-validation.js'
 import {
+  ACP_PROVIDER_ENTRY,
   getProductProviders,
+  getProviderCapabilities,
   getRunnableProviders,
   selectProviderForExecution,
 } from '../provider-catalog/selectors.js'
@@ -58,7 +60,7 @@ describe('provider catalog runnability (UD-MVP-12)', () => {
     expect(getProductProviders()).toEqual(['claude', 'codex', 'gemini', 'qwen', 'crush', 'openrouter', 'openai'])
   })
 
-  it.each(['qwen', 'crush', 'goose', 'pi', 'opencode', 'cline'] as const)(
+  it.each(['qwen', 'crush', 'goose', 'pi', 'opencode', 'cline', 'acp'] as const)(
     'refuses %s for product execution with a typed error naming adapter and receipt',
     (id) => {
       let caught: unknown
@@ -81,6 +83,22 @@ describe('provider catalog runnability (UD-MVP-12)', () => {
     expect(() => selectProviderForExecution('not-a-provider')).toThrow(ProviderNotRunnableError)
   })
 
+  it('has an unqualified, experimental ACP entry that no provider list sees and execution refuses', () => {
+    expect(getProviderCapabilities('acp')).toBe(ACP_PROVIDER_ENTRY)
+    expect(ACP_PROVIDER_ENTRY).toMatchObject({
+      coordinates: { providerId: 'acp' },
+      runnable: false,
+      qualificationReceiptId: null,
+      productIntegrated: false,
+      httpAdapterRouting: false,
+    })
+    expect(() => assertProviderCatalogEntry(ACP_PROVIDER_ENTRY, 'acp')).not.toThrow()
+    expect(PROVIDER_CATALOG).not.toHaveProperty('acp')
+    expect(getRunnableProviders()).not.toContain('acp')
+    expect(getProductProviders()).not.toContain('acp')
+    expect(getProviderCapabilities('constructor')).toBeUndefined()
+  })
+
   it('selects qualified providers for execution', () => {
     expect(selectProviderForExecution('codex')).toBe(PROVIDER_CATALOG.codex)
     expect(selectProviderForExecution('claude')).toBe(PROVIDER_CATALOG.claude)
@@ -93,6 +111,24 @@ describe('provider catalog runnability (UD-MVP-12)', () => {
     }
     expect(selectProviderForExecution('qwen', catalog)).toBe(catalog.qwen)
     expect(() => selectProviderForExecution('crush', catalog)).toThrow(ProviderNotRunnableError)
+  })
+
+  it('R12: a caller catalog that lacks the selected id refuses and never returns undefined', () => {
+    const catalogs: Array<Record<string, (typeof PROVIDER_CATALOG)['qwen']>> = [{}, { qwen: PROVIDER_CATALOG.qwen }]
+    for (const catalog of catalogs) {
+      let caught: unknown
+      let returned: unknown = 'not-called'
+      try {
+        returned = selectProviderForExecution('codex', catalog)
+      } catch (error) {
+        caught = error
+      }
+      expect(returned).toBe('not-called')
+      expect(caught).toBeInstanceOf(ProviderNotRunnableError)
+      expect(caught).toMatchObject({ code: 'PROVIDER_NOT_RUNNABLE', providerId: 'codex' })
+    }
+    // A prototype key is not an entry either.
+    expect(() => selectProviderForExecution('constructor', {})).toThrow(ProviderNotRunnableError)
   })
 
   it('rejects runnable entries without a receipt and receipts on non-runnable entries', () => {

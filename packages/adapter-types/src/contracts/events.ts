@@ -349,6 +349,18 @@ export interface AgentInteractionRequiredEvent {
   question: string;
   /** Classified kind of interaction */
   kind: "permission" | "clarification" | "confirmation" | "unknown";
+  /**
+   * Choices the sub-agent offered, when the request is a choice among named
+   * options (an ACP permission request). The caller answers with the chosen
+   * `optionId` through `respondInteraction`. Absent for free-text questions.
+   */
+  options?:
+    | ReadonlyArray<{
+        optionId: string;
+        name: string;
+        kind: string;
+      }>
+    | undefined;
   timestamp: number;
   /** Epoch ms deadline — caller must respond before this or the timeout fires */
   expiresAt: number;

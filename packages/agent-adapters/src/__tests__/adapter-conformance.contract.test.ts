@@ -1,6 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterAll, describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { ForgeError } from '@dzupagent/core'
@@ -13,6 +15,7 @@ import { ClaudeAgentAdapter } from '../claude/claude-adapter.js'
 import { CodexAdapter } from '../codex/codex-adapter.js'
 import { OpenRouterAdapter } from '../openrouter/openrouter-adapter.js'
 import { PiAdapter, OpenCodeAdapter, ClineAdapter } from '../providers.js'
+import { ACP_INSTANCE_OPTION, AcpAdapter, acpInstanceDigest, createPlainAcpLauncher } from '../acp/index.js'
 import type { PiMessage, PiResourceOptions, PiSdk, PiSession } from '../pi/pi-sdk-types.js'
 import type { OpenCodeClient, OpenCodeSdk } from '../opencode/opencode-sdk-types.js'
 import type { ClineTransportFactory } from '../cline/cline-worker-transport.js'
@@ -709,5 +712,94 @@ describe('OpenRouter adapter conformance contract', () => {
         process.env['OPENROUTER_API_KEY'] = originalKey
       }
     }
+  })
+})
+
+// The ACP client talks to the fixture agent over stdio. No model is called.
+describe('ACP adapter conformance contract', () => {
+  const fixture = fileURLToPath(new URL('../acp/__fixtures__/agent.mjs', import.meta.url))
+  const adapters: AcpAdapter[] = []
+
+  // The fixture agent as a small executable of its own, so the instance record can carry its digest.
+  const acpExeDir = mkdtempSync(join(tmpdir(), 'acp-conformance-exe-'))
+  const acpExe = join(acpExeDir, 'agent.mjs')
+  writeFileSync(acpExe, `#!${process.execPath}\n${readFileSync(fixture, 'utf8')}`)
+  chmodSync(acpExe, 0o755)
+  const acpExeSha = createHash('sha256').update(readFileSync(acpExe)).digest('hex')
+  afterAll(() => rmSync(acpExeDir, { recursive: true, force: true }))
+
+  function acpInput(prompt: string, mode = 'live', extra: Partial<Parameters<AgentCLIAdapter['execute']>[0]> = {}) {
+    const record = {
+      schema: 'datazup/acp-agent-instance/v1' as const,
+      id: 'conformance-fixture',
+      agent: 'fixture',
+      version: '1',
+      executablePath: acpExe,
+      argv: [mode],
+      binarySha256: acpExeSha,
+      setupTimeoutMs: 60_000,
+      billing: 'local' as const,
+      agentHome: crushCwd,
+      roleCeiling: 'reviewer' as const,
+      qualification: [],
+    }
+    return {
+      prompt,
+      workingDirectory: crushCwd,
+      options: { [ACP_INSTANCE_OPTION]: { record, expectedDigest: acpInstanceDigest(record), role: 'reviewer' } },
+      ...extra,
+    }
+  }
+
+  function acpAdapter(): AcpAdapter {
+    const adapter = new AcpAdapter({ launcher: createPlainAcpLauncher() })
+    adapters.push(adapter)
+    return adapter
+  }
+
+  afterAll(async () => {
+    await Promise.all(adapters.map(adapter => adapter.dispose()))
+  })
+
+  it('emits exactly one terminal completed event for a normal turn', async () => {
+    const events = await drainEvents(acpAdapter().execute(acpInput('contract')))
+    const terminals = terminalEvents(events)
+    expect(events[0]?.type).toBe('adapter:started')
+    expect(terminals).toHaveLength(1)
+    expect(terminals[0]).toMatchObject({ type: 'adapter:completed', providerId: 'acp', result: 'contract:ok' })
+    expect(terminals[0]).not.toHaveProperty('usage')
+  })
+
+  it('treats a failed set-up as the one terminal event, with a code', async () => {
+    const events = await drainEvents(acpAdapter().execute(acpInput('contract', 'auth')))
+    expect(events.map(event => event.type)).toEqual(['adapter:failed'])
+    expect(events[0]).toMatchObject({ providerId: 'acp', code: 'ACP_AUTH_REQUIRED' })
+  })
+
+  it('surfaces an interrupt as adapter:failed and a following stream end', async () => {
+    const adapter = acpAdapter()
+    const stream = adapter.execute(acpInput('wait'))
+    const events: AgentEvent[] = []
+    for await (const event of stream) {
+      events.push(event)
+      if (event.type === 'adapter:stream_delta') adapter.interrupt()
+    }
+    expect(terminalEvents(events)).toHaveLength(1)
+    expect(events.at(-1)).toMatchObject({ type: 'adapter:failed', providerId: 'acp', code: 'EXECUTION_CANCELLED' })
+  })
+
+  it('requires behavioral tool execution and a post-tool model response for the tool-loop capability', async () => {
+    const adapter = acpAdapter()
+    const events = await drainEvents(adapter.execute(acpInput('tools')))
+    expect(adapter.getCapabilities().executesToolLoop).toBe(true)
+    expectAutonomousToolLoopEvidence(events)
+  })
+
+  it('keeps resume from the agent history unsupported, and takes follow-ups only on its own live session', async () => {
+    const adapter = acpAdapter()
+    expect(adapter.getCapabilities().supportsResume).toBe(false)
+    const unknown = await drainEvents(adapter.resumeSession('not-a-live-session', { prompt: 'resume' }))
+    expect(unknown).toHaveLength(1)
+    expect(unknown[0]).toMatchObject({ type: 'adapter:failed', code: 'ACP_SESSION_LOST' })
   })
 })

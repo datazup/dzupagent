@@ -1,0 +1,35 @@
+{
+  "source": "plan/evidence/handshake-results-20261225.jsonl line 4 (sent 1), recorded 2026-12-25; the `initialize` answer of the installed agent, nothing else was sent",
+  "label": "cline",
+  "elapsedMs": 5073,
+  "initialize": {
+    "protocolVersion": 1,
+    "agentInfo": {
+      "name": "cline",
+      "version": "3.0.77"
+    },
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": {
+        "image": true,
+        "audio": false,
+        "embeddedContext": false
+      }
+    },
+    "authMethods": [
+      {
+        "id": "cline",
+        "name": "Sign in with Cline"
+      },
+      {
+        "id": "cline-pass",
+        "name": "Sign in with ClinePass"
+      },
+      {
+        "id": "openai-codex",
+        "name": "Sign in with ChatGPT Subscription"
+      }
+    ]
+  },
+  "otherTopLevelKeys": []
+}
