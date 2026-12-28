@@ -26,6 +26,7 @@ export default defineConfig({
     "observability/dashboard": "src/observability/dashboard.ts",
     // createClineTransport resolves this name relative to its root dist chunk.
     "cline-worker": "src/cline/cline-worker.ts",
+    "model-facts-cli": "src/model-facts-cli.ts",
   },
   format: ["esm"],
   dts: false,
