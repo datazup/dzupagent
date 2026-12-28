@@ -180,8 +180,8 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
       () => Promise.reject(new Error("late")),
       /promise|synchronous/i,
     ],
-    ["returns null", () => null, /answer/],
-    ["returns a text", () => "codex", /answer/],
+    ["returns null", () => null, /not an object/],
+    ["returns a text", () => "codex", /not an object/],
     ["returns another status", () => ({ status: "ok", provider: "codex" }), /status/],
     ["returns no status", () => ({ provider: "codex" }), /status/],
     ["names no provider", () => ({ status: "resolved" }), /provider/],
@@ -224,14 +224,18 @@ describe.each(TYPES)("stage 3 role resolution of %s", (type) => {
 
     it("is refused, also with an explicit provider", async () => {
       for (const more of [{}, { provider: "claude" }]) {
-        const ask = vi.fn(answer);
+        // no vi.fn: it handles a returned promise and would hide its failure
+        let asked = 0;
         const message = await refusal(
           step(type, { role: "reviewer", ...more }),
-          ask
+          () => {
+            asked += 1;
+            return answer();
+          }
         );
         expect(message).toContain('"reviewer"');
         expect(message).toMatch(says);
-        expect(ask).toHaveBeenCalledTimes(1);
+        expect(asked).toBe(1);
       }
       await new Promise((done) => setImmediate(done));
       expect(unhandled).not.toHaveBeenCalled();
