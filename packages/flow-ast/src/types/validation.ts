@@ -27,6 +27,9 @@ export type ValidationErrorCode =
   | "UNRESOLVED_PROFILE_REF"
   | "MISSING_PROFILE_REGISTRY"
   | "PROFILE_RESOLVER_INFRA_ERROR"
+  | "UNRESOLVED_ROLE_REF"
+  // Always a WARNING: the trace of a role that was resolved.
+  | "ROLE_RESOLVED"
   | "INVALID_REFERENCE"
   | "UNSAFE_DATA_FLOW"
   | "CREDENTIAL_HANDLE_INTERPOLATION"

@@ -214,8 +214,16 @@ export type WorkerDispatchNode = FlowNodeBase & {
   type: "worker.dispatch";
   /** Logical id for traces/journal. */
   dispatchId: string;
-  /** CLI provider to run on the worker; any id that `isProviderId` accepts. */
-  provider: string;
+  /**
+   * CLI provider to run on the worker; any id that `isProviderId` accepts.
+   * May be absent only when `role` is given.
+   */
+  provider?: string;
+  /**
+   * Role name (plain text, no template) that the compiler's host resolves to a
+   * provider, model and effort. No compiled flow holds it.
+   */
+  role?: string;
   model?: string;
   /** Per-run reasoning effort. Adapters that support it (e.g. codex) map this
    * to their native reasoning option; others ignore it. */
@@ -315,18 +323,24 @@ export type ValidateSchemaNode = FlowNodeBase & {
 /**
  * `adapter.run` — a single routed, in-process agent-adapter call with registry
  * fallback. Executes by delegating to the `OrchestratorFacade` at runtime (ADR
- * 0001); additive under `dzupflow/v1`. One of `provider` / `tags` is required:
- * an explicit `provider` pins the adapter, `tags` route via the
- * `ProviderAdapterRegistry`. Field grammar mirrors `worker.dispatch`/`agent`
- * conventions (study `04-SPECIFICATION.md` §3–§4). flow-ast only models shape;
- * lowering/execution live in flow-dsl + the runtime.
+ * 0001); additive under `dzupflow/v1`. One of `provider` / `tags` / `role` is
+ * required: an explicit `provider` pins the adapter, `tags` route via the
+ * `ProviderAdapterRegistry`, a `role` is resolved at compile time. Field
+ * grammar mirrors `worker.dispatch`/`agent` conventions (study
+ * `04-SPECIFICATION.md` §3–§4). flow-ast only models shape; lowering/execution
+ * live in flow-dsl + the runtime.
  */
 export type AdapterRunNode = FlowNodeBase & {
   type: "adapter.run";
-  /** Explicit provider; required unless `tags` routing is used. */
+  /** Explicit provider; required unless `tags` or `role` is used. */
   provider?: string;
-  /** Capability tags for registry routing; one of `provider`/`tags` required. */
+  /** Capability tags for registry routing; not together with `role`. */
   tags?: string[];
+  /**
+   * Role name (plain text, no template) that the compiler's host resolves to a
+   * provider, model, effort and persona. No compiled flow holds it.
+   */
+  role?: string;
   /** Provider model hint. */
   model?: string;
   /** Operator instructions; template-resolved at runtime. */

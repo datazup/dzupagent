@@ -11,6 +11,7 @@ import { nodeFieldSpan } from "../semantic-diagnostic.js";
 import { validateNodeTemplateReferences } from "../semantic-reference-values.js";
 import { resolvePersonaNode } from "../semantic-persona-resolver.js";
 import { resolveAgentProfile } from "../semantic-profile-resolver.js";
+import { resolveStepRole } from "../semantic-role-resolver.js";
 import { resolveAction } from "../semantic-tool-resolver.js";
 import { resolveAgent } from "../semantic-toolset-resolver.js";
 
@@ -293,14 +294,19 @@ export async function visit(
       );
       return;
     }
+    case "worker.dispatch":
+    case "adapter.run": {
+      // A resolved role leaves plain provider/model/effort/persona values, and
+      // `node.role` is gone.
+      resolveStepRole(node, path, ctx);
+      return;
+    }
     case "prompt":
     case "validate":
     case "set":
-    case "worker.dispatch":
     case "shell.run":
     case "evidence.write":
     case "validate.schema":
-    case "adapter.run":
     case "adapter.race":
     case "adapter.parallel":
     case "adapter.supervisor":

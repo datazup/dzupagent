@@ -1120,21 +1120,23 @@ generated and this README is not.
 ### `worker.dispatch`
 
 Run one CLI provider job on a worker and store its result in state
-(`flow-ast/src/types/agent-nodes.ts:213-246`).
+(`flow-ast/src/types/agent-nodes.ts:213-254`).
 
 | Node              | Required fields                                     | Optional fields                                                                                                                       | Status                                                                 |
 | ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `worker.dispatch` | `dispatchId`, `provider`, `instructions`, `outputKey` | `model`, `reasoningEffort`, `systemPrompt`, `input`, `commandSurface` (`none` or `code`), `commandAllowlist`, `validationCommand`, `resultFormat` (`text` or `json`), `resultSchema` | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
+| `worker.dispatch` | `dispatchId`, `instructions`, `outputKey`, and `provider` or `role` (or both) | `model`, `reasoningEffort`, `systemPrompt`, `input`, `commandSurface` (`none` or `code`), `commandAllowlist`, `validationCommand`, `resultFormat` (`text` or `json`), `resultSchema` | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
 
 `provider` is a provider id such as `codex`: lower-case letters, digits and
 hyphens, first a letter, at most 64 characters. The flow packages check this
 shape only; the host that runs the flow decides which providers exist.
-`commandSurface` defaults to `none` (read-only).
+`commandSurface` defaults to `none` (read-only). `reasoningEffort` is `low`,
+`medium` or `high`. The compiled flow records it, but the runtime does not use
+it yet. For `role`, see [Steps with a role](#steps-with-a-role).
 
 ### Fleet and knowledge nodes
 
 Multi-repository fleet coordination and knowledge-store access
-(`flow-ast/src/types/agent-nodes.ts:248-289`). The compiler collects fleet
+(`flow-ast/src/types/agent-nodes.ts:256-297`). The compiler collects fleet
 nodes into side metadata for a host runtime.
 
 | Node                 | Required fields                  | Optional fields                  | Status                                                               |
@@ -1151,7 +1153,7 @@ nodes into side metadata for a host runtime.
 ### Implementation nodes
 
 Shell commands, evidence capture and schema checks
-(`flow-ast/src/types/agent-nodes.ts:291-313`).
+(`flow-ast/src/types/agent-nodes.ts:299-321`).
 
 | Node              | Required fields                  | Optional fields                                | Status                                                                 |
 | ----------------- | -------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
@@ -1165,14 +1167,14 @@ Shell commands, evidence capture and schema checks
 
 ### Adapter nodes
 
-In-process agent-adapter calls (`flow-ast/src/types/agent-nodes.ts:315-473`).
+In-process agent-adapter calls (`flow-ast/src/types/agent-nodes.ts:323-487`).
 They share `model`, `systemPrompt`, `input`, `persona`, `reasoning` (`low`,
 `medium` or `high`), `outputSchema`, `promptPrep` (`auto` or `raw`),
 `idempotency` and `policy` as optional fields, and each needs `output`.
 
 | Node                 | Required fields                           | Additional optional fields | Status                                                                 |
 | -------------------- | ----------------------------------------- | -------------------------- | ---------------------------------------------------------------------- |
-| `adapter.run`        | `instructions`, `output`, and one of `provider` or `tags` | none                       | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
+| `adapter.run`        | `instructions`, `output`, and one of `provider`, `tags` or `role` | none                       | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
 | `adapter.race`       | `providers` (two or more), `instructions`, `output` | none                       | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
 | `adapter.parallel`   | `providers` (two or more), `instructions`, `output` | `merge` (`first-wins`, `all` or `best-of-n`; default `all`) | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
 | `adapter.supervisor` | `goal`, `output`                          | `specialists`              | [host-only](../../docs/generated/FLOW_NODE_CONFORMANCE_MATRIX.md#nodes) |
@@ -1180,6 +1182,52 @@ They share `model`, `systemPrompt`, `input`, `persona`, `reasoning` (`low`,
 `adapter.supervisor` takes `goal` instead of `instructions`. In
 `dzupflow/v2`, `adapter.run@1` is also a registered primitive (see
 [Bounded dzupflow/v2 frontend](#bounded-dzupflowv2-frontend)).
+
+### Steps with a role
+
+An `adapter.run` or `worker.dispatch` step can name a `role` in place of a
+provider and model. The host that compiles the flow says what the role means:
+
+```yaml
+- adapter.run: # the role gives provider, model, reasoning and persona
+    id: review
+    role: reviewer
+    instructions: Review the change.
+    output: review
+- worker.dispatch: # the role gives the rest, the effort is fixed here
+    id: fix
+    dispatchId: fix
+    role: implementer
+    reasoningEffort: high
+    instructions: Fix the findings.
+    outputKey: fix
+- adapter.run: # no role: provider and model as written
+    id: summary
+    provider: codex
+    model: example-model
+    instructions: Summarize the result.
+    output: summary
+```
+
+- The host passes `compile` a `profileRegistry` with the optional method
+  `resolveRole(role, { nodeType })`. It answers
+  `{ status: "resolved", provider, model?, reasoning?, persona? }`,
+  `{ status: "held", reason }`, or `undefined` for an unknown role. It has to
+  answer synchronously.
+- An explicit field always wins; the role fills only empty fields. Its model is
+  used only with its own provider, so a step with a different explicit provider
+  does not get it.
+- The compiled flow holds the filled values and no `role`. The warning
+  `ROLE_RESOLVED` records what was filled.
+- A role that is unknown, held or badly answered fails the compile with
+  `UNRESOLVED_ROLE_REF`, even when the step has an explicit provider. So does a
+  template in a role, a `role` together with `tags`, and a `persona` in the
+  answer for a `worker.dispatch` step, which has no such field.
+- Without a `resolveRole`, a step with an explicit provider compiles with a
+  warning and the role is ignored. A step without a provider fails.
+- A `profileRegistry` also has to supply `lookup`. From then on an `agent` step
+  with an unknown `profile` fails the compile; without a registry it only gives
+  a warning.
 
 ### SPDD nodes
 

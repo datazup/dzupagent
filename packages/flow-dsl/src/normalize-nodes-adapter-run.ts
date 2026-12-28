@@ -5,7 +5,8 @@
  * the `reportUnsupportedFields` guard, normalize the common base, and emit
  * diagnostics for shape problems. An `adapter.run` node hands a single routed
  * in-process agent-adapter call to the runtime — the adapter is selected by an
- * explicit `provider` or by capability `tags` (at least one is required). Unlike
+ * explicit `provider`, by capability `tags` or by a `role` that the compiler
+ * resolves (at least one is required). Unlike
  * `worker.dispatch`, no field defaults are injected at normalize time:
  * `promptPrep` (auto) and `idempotency` (idempotent) are runtime defaults, so
  * omitting them stays omitted and the DSL round-trip is lossless.
@@ -26,6 +27,7 @@ const ADAPTER_RUN_KEYS = new Set<string>([
   ...COMMON_NODE_KEYS,
   "provider",
   "tags",
+  "role",
   "model",
   "systemPrompt",
   "instructions",
@@ -85,7 +87,7 @@ export function normalizeAdapterRun(
     output,
   };
 
-  // Routing: at least one of provider / tags is required.
+  // Routing: at least one of provider / tags / role is required.
   const hasProvider = raw.provider !== undefined;
   const hasTags = raw.tags !== undefined;
 
@@ -120,11 +122,23 @@ export function normalizeAdapterRun(
     }
   }
 
-  if (!hasProvider && !hasTags) {
+  const hasRole = raw.role !== undefined;
+  if (typeof raw.role === "string" && raw.role.length > 0) {
+    node.role = raw.role;
+  } else if (hasRole) {
+    diagnostics.push({
+      phase: "normalize",
+      code: DSL_ERROR.INVALID_NODE_SHAPE,
+      message: "adapter.run.role must be a non-empty string",
+      path: `${path}.role`,
+    });
+  }
+
+  if (!hasProvider && !hasTags && !hasRole) {
     diagnostics.push({
       phase: "normalize",
       code: DSL_ERROR.MISSING_REQUIRED_FIELD,
-      message: "adapter.run requires one of provider or tags",
+      message: "adapter.run requires one of provider, tags or role",
       path: `${path}.provider`,
     });
   }

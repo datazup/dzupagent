@@ -32,8 +32,12 @@ export function formatFleetNode(
       lines.push(`${indent}- worker.dispatch:`);
       pushCommon(lines, node, indentLevel + 2);
       lines.push(`${childIndent}dispatchId: ${node.dispatchId}`);
-      lines.push(`${childIndent}provider: ${quote(node.provider)}`);
+      if (node.provider !== undefined)
+        lines.push(`${childIndent}provider: ${quote(node.provider)}`);
+      if (node.role) lines.push(`${childIndent}role: ${quote(node.role)}`);
       if (node.model) lines.push(`${childIndent}model: ${node.model}`);
+      if (node.reasoningEffort)
+        lines.push(`${childIndent}reasoningEffort: ${node.reasoningEffort}`);
       if (node.systemPrompt)
         pushTextField(
           lines,
