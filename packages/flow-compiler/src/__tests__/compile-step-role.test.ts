@@ -4,7 +4,7 @@
  * semantic hash, and a compiled flow never depends on the resolver again.
  */
 import type { FlowDocumentV1, FlowNode, ToolResolver } from "@dzupagent/flow-ast";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFlowCompiler } from "../index.js";
 import type { ProfileRegistry } from "../profile-registry.js";
@@ -235,6 +235,77 @@ describe("an explicit provider with no resolver", () => {
       flow(worker({ provider: "claude" }))
     );
     expect(lowered(result)).toEqual(lowered(plain));
+  });
+});
+
+describe("a promise that the host leaves behind", () => {
+  const unhandled = vi.fn();
+  beforeEach(() => {
+    unhandled.mockClear();
+    process.on("unhandledRejection", unhandled);
+  });
+  afterEach(() => {
+    process.off("unhandledRejection", unhandled);
+  });
+
+  const late = (): Promise<never> => Promise.reject(new Error("late"));
+  const throwLate = (): never => {
+    throw late();
+  };
+  /** The compile with this value as resolveRole, after everything has settled. */
+  async function compiled(resolveRole: unknown, fields = {}): Promise<Result> {
+    const result = await compiler(resolveRole as Resolver).compile(
+      flow(adapter({ role: "reviewer", ...fields }))
+    );
+    await new Promise((done) => setImmediate(done));
+    expect(unhandled).not.toHaveBeenCalled();
+    return result;
+  }
+
+  it("in place of the resolver means that there is none", async () => {
+    expect(codes(await compiled(late()))).toEqual([["UNRESOLVED_ROLE_REF", 3]]);
+    const result = success(await compiled(late(), { provider: "claude" }));
+    expect(lowered(result)[0]).not.toHaveProperty("role");
+    expect(result.warnings.map((w) => w.code)).toContain("UNRESOLVED_ROLE_REF");
+  });
+
+  const answers: ReadonlyArray<readonly [string, () => unknown]> = [
+    [
+      "thrown while the message of an error is read",
+      () => {
+        throw Object.defineProperty(new Error("x"), "message", {
+          get: throwLate,
+        });
+      },
+    ],
+    [
+      "thrown while a value is made a text",
+      () => {
+        throw { toString: throwLate };
+      },
+    ],
+    [
+      "thrown by the constructor of a sealed promise",
+      () =>
+        Object.defineProperty(Promise.resolve(), "constructor", {
+          get: throwLate,
+        }),
+    ],
+    [
+      "that succeeds with a value that can be read only once",
+      () => {
+        let reads = 0;
+        return Promise.resolve({
+          get then(): undefined {
+            if (reads++ > 0) throw new Error("read again");
+            return undefined;
+          },
+        });
+      },
+    ],
+  ];
+  it.each(answers)("%s is an error of the step only", async (_name, answer) => {
+    expect(codes(await compiled(answer))).toEqual([["UNRESOLVED_ROLE_REF", 3]]);
   });
 });
 

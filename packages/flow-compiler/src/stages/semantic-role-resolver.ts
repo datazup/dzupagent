@@ -67,6 +67,7 @@ export function resolveStepRole(
     return;
   }
   if (typeof ask !== "function") {
+    dropPromise(ask);
     const why = "the compiler was given no profileRegistry with resolveRole";
     if (isEmpty(node.provider)) {
       report("errors", `${why}, and the step names no provider`);
@@ -209,9 +210,10 @@ function fillStep(node: RoleStep, values: RoleValues): string[] {
  * promise of the host, so its failure must not end the process. The `then` is
  * the one of the language, because the promise can have its own. It would ask
  * the promise for its constructor, which is code of the host, so that is hidden
- * for the call. This never throws.
+ * for the call. What a promise with a fixed constructor throws can be one more
+ * promise, which is taken once. This never throws.
  */
-function dropPromise(value: unknown): boolean {
+function dropPromise(value: unknown, last = false): boolean {
   if (!types.isPromise(value)) return false;
   const own = Reflect.getOwnPropertyDescriptor(value, "constructor");
   Reflect.defineProperty(value, "constructor", {
@@ -219,14 +221,18 @@ function dropPromise(value: unknown): boolean {
     configurable: true,
   });
   try {
-    void Promise.prototype.then.call(value, undefined, () => undefined);
-  } catch {
+    void Promise.prototype.then.call(value, ignore, ignore);
+  } catch (err) {
     // Only a sealed promise with a broken constructor: nothing can wait for it.
+    if (!last) dropPromise(err, true);
   }
   if (own) Reflect.defineProperty(value, "constructor", own);
   else Reflect.deleteProperty(value, "constructor");
   return true;
 }
+
+/** Both outcomes: a value passed on would be read again. */
+const ignore = (): undefined => undefined;
 
 function failure(err: unknown): string {
   dropPromise(err);
@@ -239,8 +245,9 @@ function textOf(err: unknown): string {
     const text: unknown = err instanceof Error ? err.message : String(err);
     if (isText(text)) return text;
     dropPromise(text);
-  } catch {
+  } catch (second) {
     // The value has no text; the answer below says so.
+    dropPromise(second);
   }
   return "it threw a value with no readable message";
 }
