@@ -74,8 +74,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: yarn
-          cache-dependency-path: yarn.lock
+          # No `cache: yarn`: restoring it rewrites the Yarn cache folder that all
+          # runners of this host share, while other jobs install from it.
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -140,8 +140,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: yarn
-          cache-dependency-path: .ci-isolated/dzupagent/yarn.lock
+          # No `cache: yarn`: restoring it rewrites the Yarn cache folder that all
+          # runners of this host share, while other jobs install from it.
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -243,8 +243,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: yarn
-          cache-dependency-path: yarn.lock
+          # No `cache: yarn`: restoring it rewrites the Yarn cache folder that all
+          # runners of this host share, while other jobs install from it.
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -326,8 +326,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: yarn
-          cache-dependency-path: yarn.lock
+          # No `cache: yarn`: restoring it rewrites the Yarn cache folder that all
+          # runners of this host share, while other jobs install from it.
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile

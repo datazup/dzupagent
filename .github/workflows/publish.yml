@@ -46,8 +46,8 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-          cache: yarn
-          cache-dependency-path: yarn.lock
+          # No `cache: yarn`: restoring it rewrites the Yarn cache folder that all
+          # runners of this host share, while other jobs install from it.
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
