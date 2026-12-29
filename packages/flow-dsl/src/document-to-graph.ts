@@ -284,6 +284,8 @@ function labelForNode(node: FlowNode): string {
     case "validate.schema":
       return `validate.schema:${node.output}`;
     case "adapter.run":
+      if (node.role && node.provider === undefined && !node.tags?.length)
+        return `adapter.run:role=${node.role}`;
       return `adapter.run:${node.provider ?? (node.tags ?? []).join(",")}`;
     case "adapter.race":
       return `adapter.race:${node.providers.join(",")}`;

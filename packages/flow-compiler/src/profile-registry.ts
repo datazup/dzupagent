@@ -105,6 +105,23 @@ export interface ProfileLookupScope {
 }
 
 /**
+ * What a role on an `adapter.run` or `worker.dispatch` step means. The answer
+ * is checked before it is used: `provider` is a provider id, `model` and
+ * `persona` are non-empty strings without a template, and a `held` answer gives
+ * a reason. Any other answer fails the compile.
+ */
+export type RoleResolution =
+  | {
+      status: 'resolved'
+      provider: string
+      model?: string
+      reasoning?: 'low' | 'medium' | 'high'
+      /** Only for `adapter.run`; `worker.dispatch` has no persona field. */
+      persona?: string
+    }
+  | { status: 'held'; reason: string }
+
+/**
  * Compile-time profile resolver. Implementations should return `undefined`
  * for unknown refs — the compiler turns the absent result into an
  * `UNRESOLVED_PROFILE_REF` Stage 3 error.
@@ -119,4 +136,17 @@ export interface ProfileRegistry {
    * consumers may.
    */
   lookup(ref: string, scope?: ProfileLookupScope): ResolvedProfile | undefined
+
+  /**
+   * Resolve the `role` of an `adapter.run` or `worker.dispatch` step.
+   * Synchronous like {@link lookup}. Return `undefined` for an unknown role;
+   * the compile then fails. A registry without this method knows no roles.
+   *
+   * It is asked once for each step with a role in a compile. The values become
+   * ordinary fields of the step, so a compiled flow never asks again.
+   */
+  resolveRole?(
+    role: string,
+    scope: { nodeType: 'adapter.run' | 'worker.dispatch' },
+  ): RoleResolution | undefined
 }

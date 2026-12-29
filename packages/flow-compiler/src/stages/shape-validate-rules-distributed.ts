@@ -141,9 +141,14 @@ export const distributedValidators: ShapeRulePartial<DistributedKind> = {
   "adapter.run": (node, { path, errors }) => {
     const hasProvider = isNonEmptyString(node.provider);
     const hasTags = Array.isArray(node.tags) && node.tags.length > 0;
-    if (!hasProvider && !hasTags) {
+    const hasRole = isNonEmptyString(node.role);
+    if (!hasProvider && !hasTags && !hasRole) {
       errors.push(
-        missing(node.type, path, "adapter.run requires one of provider or tags")
+        missing(
+          node.type,
+          path,
+          "adapter.run requires one of provider, tags or role"
+        )
       );
     }
     if (!isNonEmptyString(node.instructions)) {

@@ -10,6 +10,9 @@ import {
 const COMMAND_SURFACES = new Set<
   NonNullable<WorkerDispatchNode["commandSurface"]>
 >(["none", "code"]);
+const REASONING_EFFORTS = new Set<
+  NonNullable<WorkerDispatchNode["reasoningEffort"]>
+>(["low", "medium", "high"]);
 const RESULT_FORMATS = new Set<NonNullable<WorkerDispatchNode["resultFormat"]>>(
   ["text", "json"],
 );
@@ -33,13 +36,29 @@ export function parseWorkerDispatch(
     return null;
   }
 
+  const role = obj.role;
+  if (role !== undefined && (typeof role !== "string" || role.length === 0)) {
+    ctx.errors.push({
+      code: "WRONG_FIELD_TYPE",
+      message: `worker.dispatch.role must be a non-empty string when present, received ${describeJsType(
+        role,
+      )}`,
+      pointer: joinPointer(pointer, "role"),
+    });
+    return null;
+  }
+
+  // Only a step with a role may leave the provider out.
   const provider = obj.provider;
-  if (!isProviderId(provider)) {
+  if (
+    !isProviderId(provider) &&
+    (provider !== undefined || role === undefined)
+  ) {
     ctx.errors.push({
       code: "WRONG_FIELD_TYPE",
       message: `worker.dispatch.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
         provider,
-      )}`,
+      )}${provider === undefined ? "; without a provider the step needs a role" : ""}`,
       pointer: joinPointer(pointer, "provider"),
     });
     return null;
@@ -73,12 +92,35 @@ export function parseWorkerDispatch(
     type: "worker.dispatch",
     ...common,
     dispatchId,
-    provider,
+    ...(provider !== undefined ? { provider } : {}),
+    ...(role !== undefined ? { role } : {}),
     instructions,
     outputKey,
   };
 
   if (typeof obj.model === "string") node.model = obj.model;
+  if (obj.reasoningEffort !== undefined) {
+    if (
+      typeof obj.reasoningEffort === "string" &&
+      REASONING_EFFORTS.has(
+        obj.reasoningEffort as NonNullable<
+          WorkerDispatchNode["reasoningEffort"]
+        >,
+      )
+    ) {
+      node.reasoningEffort = obj.reasoningEffort as NonNullable<
+        WorkerDispatchNode["reasoningEffort"]
+      >;
+    } else {
+      ctx.errors.push({
+        code: "WRONG_FIELD_TYPE",
+        message:
+          'worker.dispatch.reasoningEffort must be "low", "medium", or "high"',
+        pointer: joinPointer(pointer, "reasoningEffort"),
+      });
+      return null;
+    }
+  }
   if (typeof obj.systemPrompt === "string")
     node.systemPrompt = obj.systemPrompt;
   if (obj.input !== undefined) {

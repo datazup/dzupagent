@@ -23,7 +23,9 @@ const WORKER_DISPATCH_KEYS = new Set<string>([
   ...COMMON_NODE_KEYS,
   "dispatchId",
   "provider",
+  "role",
   "model",
+  "reasoningEffort",
   "systemPrompt",
   "instructions",
   "input",
@@ -38,6 +40,10 @@ const WORKER_DISPATCH_KEYS = new Set<string>([
 const VALID_COMMAND_SURFACES = new Set<
   NonNullable<WorkerDispatchNode["commandSurface"]>
 >(["none", "code"]);
+
+const VALID_REASONING_EFFORTS = new Set<
+  NonNullable<WorkerDispatchNode["reasoningEffort"]>
+>(["low", "medium", "high"]);
 
 const VALID_RESULT_FORMATS = new Set<
   NonNullable<WorkerDispatchNode["resultFormat"]>
@@ -81,15 +87,33 @@ export function normalizeWorkerDispatch(
     });
   }
 
-  // provider is required and must have the shape of a provider id.
-  let provider: WorkerDispatchNode["provider"] = "claude";
-  if (raw.provider === undefined) {
+  const hasRole = raw.role !== undefined;
+  let role: string | undefined;
+  if (typeof raw.role === "string" && raw.role.length > 0) {
+    role = raw.role;
+  } else if (hasRole) {
     diagnostics.push({
       phase: "normalize",
-      code: DSL_ERROR.MISSING_REQUIRED_FIELD,
-      message: "worker.dispatch.provider is required",
-      path: `${path}.provider`,
+      code: DSL_ERROR.INVALID_NODE_SHAPE,
+      message: "worker.dispatch.role must be a non-empty string",
+      path: `${path}.role`,
     });
+  }
+
+  // provider is required unless the step has a role, and must have the shape of
+  // a provider id. A step with a role never gets the preset: the compiler asks
+  // the host which provider the role means.
+  let provider: WorkerDispatchNode["provider"] = hasRole ? undefined : "claude";
+  if (raw.provider === undefined) {
+    if (!hasRole) {
+      diagnostics.push({
+        phase: "normalize",
+        code: DSL_ERROR.MISSING_REQUIRED_FIELD,
+        message:
+          "worker.dispatch.provider is required when the step has no role",
+        path: `${path}.provider`,
+      });
+    }
   } else if (isProviderId(raw.provider)) {
     provider = raw.provider;
   } else {
@@ -150,7 +174,8 @@ export function normalizeWorkerDispatch(
     type: "worker.dispatch",
     ...base,
     dispatchId,
-    provider,
+    ...(provider !== undefined ? { provider } : {}),
+    ...(role !== undefined ? { role } : {}),
     instructions,
     outputKey,
     commandSurface,
@@ -158,6 +183,28 @@ export function normalizeWorkerDispatch(
   };
 
   if (typeof raw.model === "string") node.model = raw.model;
+  if (raw.reasoningEffort !== undefined) {
+    if (
+      typeof raw.reasoningEffort === "string" &&
+      VALID_REASONING_EFFORTS.has(
+        raw.reasoningEffort as NonNullable<
+          WorkerDispatchNode["reasoningEffort"]
+        >,
+      )
+    ) {
+      node.reasoningEffort = raw.reasoningEffort as NonNullable<
+        WorkerDispatchNode["reasoningEffort"]
+      >;
+    } else {
+      diagnostics.push({
+        phase: "normalize",
+        code: DSL_ERROR.INVALID_ENUM_VALUE,
+        message:
+          'worker.dispatch.reasoningEffort must be "low", "medium", or "high"',
+        path: `${path}.reasoningEffort`,
+      });
+    }
+  }
   if (typeof raw.systemPrompt === "string")
     node.systemPrompt = raw.systemPrompt;
 

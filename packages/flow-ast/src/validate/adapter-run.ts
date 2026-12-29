@@ -65,12 +65,24 @@ export function validateAdapterRun(
     }
   }
 
-  if (!hasProvider && !hasTags) {
+  const role = obj["role"];
+  if (role !== undefined && (typeof role !== "string" || role.length === 0)) {
+    issues.push({
+      path: joinPath(path, "role"),
+      code: "MISSING_REQUIRED_FIELD",
+      message: `adapter.run.role must be a non-empty string when present, received ${describeJsType(
+        role
+      )}`,
+    });
+    return null;
+  }
+
+  if (!hasProvider && !hasTags && role === undefined) {
     issues.push({
       path: joinPath(path, "provider"),
       code: "MISSING_REQUIRED_FIELD",
       message:
-        "adapter.run requires one of provider or tags to select an adapter",
+        "adapter.run requires one of provider, tags or role to select an adapter",
     });
     return null;
   }
@@ -108,6 +120,7 @@ export function validateAdapterRun(
 
   if (provider !== undefined) node.provider = provider;
   if (tags !== undefined) node.tags = tags;
+  if (role !== undefined) node.role = role;
   if (typeof obj["model"] === "string") node.model = obj["model"];
   if (typeof obj["systemPrompt"] === "string") {
     node.systemPrompt = obj["systemPrompt"];

@@ -29,7 +29,7 @@ export function parseAdapterRun(
 ): AdapterRunNode | null {
   const common = parseCommonNodeFields(obj, pointer, ctx);
 
-  // Provider / tags routing: at least one of the two must be present, and
+  // Provider / tags / role: at least one of the three must be present, and
   // `provider` (when present) must have the shape of a provider id.
   const hasTags = obj.tags !== undefined;
   const hasProvider = obj.provider !== undefined;
@@ -68,11 +68,23 @@ export function parseAdapterRun(
     }
   }
 
-  if (!hasProvider && !hasTags) {
+  const role = obj.role;
+  if (role !== undefined && (typeof role !== "string" || role.length === 0)) {
+    ctx.errors.push({
+      code: "WRONG_FIELD_TYPE",
+      message: `adapter.run.role must be a non-empty string when present, received ${describeJsType(
+        role
+      )}`,
+      pointer: joinPointer(pointer, "role"),
+    });
+    return null;
+  }
+
+  if (!hasProvider && !hasTags && role === undefined) {
     ctx.errors.push({
       code: "WRONG_FIELD_TYPE",
       message:
-        "adapter.run requires one of provider or tags to select an adapter",
+        "adapter.run requires one of provider, tags or role to select an adapter",
       pointer: joinPointer(pointer, "provider"),
     });
     return null;
@@ -111,6 +123,7 @@ export function parseAdapterRun(
 
   if (provider !== undefined) node.provider = provider;
   if (tags !== undefined) node.tags = tags;
+  if (role !== undefined) node.role = role;
   if (typeof obj.model === "string") node.model = obj.model;
   if (typeof obj.systemPrompt === "string")
     node.systemPrompt = obj.systemPrompt;

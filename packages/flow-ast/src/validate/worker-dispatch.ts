@@ -7,6 +7,9 @@ import type { SchemaIssue } from "./shared.js";
 const COMMAND_SURFACES = new Set<
   NonNullable<WorkerDispatchNode["commandSurface"]>
 >(["none", "code"]);
+const REASONING_EFFORTS = new Set<
+  NonNullable<WorkerDispatchNode["reasoningEffort"]>
+>(["low", "medium", "high"]);
 const RESULT_FORMATS = new Set<NonNullable<WorkerDispatchNode["resultFormat"]>>(
   ["text", "json"],
 );
@@ -30,14 +33,30 @@ export function validateWorkerDispatch(
     return null;
   }
 
+  const role = obj["role"];
+  if (role !== undefined && (typeof role !== "string" || role.length === 0)) {
+    issues.push({
+      path: joinPath(path, "role"),
+      code: "MISSING_REQUIRED_FIELD",
+      message: `worker.dispatch.role must be a non-empty string when present, received ${describeJsType(
+        role,
+      )}`,
+    });
+    return null;
+  }
+
+  // Only a step with a role may leave the provider out.
   const provider = obj["provider"];
-  if (!isProviderId(provider)) {
+  if (
+    !isProviderId(provider) &&
+    (provider !== undefined || role === undefined)
+  ) {
     issues.push({
       path: joinPath(path, "provider"),
       code: "MISSING_REQUIRED_FIELD",
       message: `worker.dispatch.provider must be a provider id (a-z, 0-9 and hyphens, first a letter, at most 64 characters), received ${describeJsType(
         provider,
-      )}`,
+      )}${provider === undefined ? "; without a provider the step needs a role" : ""}`,
     });
     return null;
   }
@@ -70,12 +89,35 @@ export function validateWorkerDispatch(
     type: "worker.dispatch",
     ...common,
     dispatchId,
-    provider: provider as WorkerDispatchNode["provider"],
+    ...(provider !== undefined ? { provider } : {}),
+    ...(role !== undefined ? { role } : {}),
     instructions,
     outputKey,
   };
 
   if (typeof obj["model"] === "string") node.model = obj["model"];
+  if (obj["reasoningEffort"] !== undefined) {
+    if (
+      typeof obj["reasoningEffort"] === "string" &&
+      REASONING_EFFORTS.has(
+        obj["reasoningEffort"] as NonNullable<
+          WorkerDispatchNode["reasoningEffort"]
+        >,
+      )
+    ) {
+      node.reasoningEffort = obj["reasoningEffort"] as NonNullable<
+        WorkerDispatchNode["reasoningEffort"]
+      >;
+    } else {
+      issues.push({
+        path: joinPath(path, "reasoningEffort"),
+        code: "MISSING_REQUIRED_FIELD",
+        message:
+          'worker.dispatch.reasoningEffort must be "low", "medium", or "high"',
+      });
+      return null;
+    }
+  }
   if (typeof obj["systemPrompt"] === "string") {
     node.systemPrompt = obj["systemPrompt"];
   }

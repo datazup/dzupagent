@@ -124,6 +124,7 @@ export function formatAgentNode(
       if (node.tags && node.tags.length > 0) {
         lines.push(`${childIndent}tags: [${node.tags.map(quote).join(", ")}]`);
       }
+      if (node.role) lines.push(`${childIndent}role: ${quote(node.role)}`);
       if (node.model) lines.push(`${childIndent}model: ${node.model}`);
       if (node.systemPrompt)
         pushTextField(
