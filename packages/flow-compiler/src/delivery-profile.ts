@@ -262,7 +262,7 @@ function checkGuards(list: unknown[], path: string, pending: Pending, findings: 
       if (has(guard, "packet") && checkId(guard.packet, pointer(at, "packet"), findings)) pending.targets.push({ packet: guard.packet, path: pointer(at, "packet") });
       if (has(guard, "evidence")) checkString(guard.evidence, pointer(at, "evidence"), findings, (text) => EVIDENCE_KINDS.includes(text), "DD_EVIDENCE_INVALID", `is not an evidence kind: ${EVIDENCE_KINDS.join(", ")}`);
     }
-    if (findings.list.length !== before || FLAWED.has(guard)) return; // only guards without any finding, boundary included
+    if (findings.list.length !== before || FLAWED.has(guard)) return; // no finding of form, boundary included (a missing guard packet is found later)
     const same = canonical(guardOf(guard));
     if (seen.has(same)) findings.add("DD_LIST_DUPLICATE", at, `guard ${same.slice(0, 80)} repeats`);
     seen.add(same);

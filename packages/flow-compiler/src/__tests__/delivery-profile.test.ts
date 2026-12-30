@@ -346,8 +346,8 @@ describe("compileDelivery: inputs that try to run code", () => {
     ["a symbol key", (p: Doc) => Object.assign(p, { [Symbol("x")]: 1 }), [["DD_FIELD_TYPE", "/packets/0"]]],
     // A guard's kind is read first, then only the fields of that kind; a guard with a boundary finding is not compared.
     ["a non-enumerable field of another guard kind", (p: Doc) => Object.assign(p, { guards: [hidden({ ...G_NB }, "ref")] }), [["DD_FIELD_UNKNOWN", "/packets/0/guards/0/ref"]]],
-    ...([["weather", "DP_CAPABILITY_UNSUPPORTED"], [1, "DD_FIELD_TYPE"], [undefined, "DD_FIELD_REQUIRED"]] as const).map(([kind, code]) => [`a non-enumerable at beside the guard kind ${String(kind)}`,
-      (p: Doc) => Object.assign(p, { guards: [hidden(kind === undefined ? {} : { kind }, "at")] }), [[code, "/packets/0/guards/0/kind"]]]),
+    ...([["weather", "DP_CAPABILITY_UNSUPPORTED"], [1, "DD_FIELD_TYPE"], [undefined, "DD_FIELD_REQUIRED"], ["constructor", "DP_CAPABILITY_UNSUPPORTED"]] as const).map(([kind, code]) => [`a non-enumerable at and name beside the guard kind ${String(kind)}`,
+      (p: Doc) => Object.assign(p, { guards: [hidden(hidden(kind === undefined ? {} : { kind }, "at"), "name")] }), [[code, "/packets/0/guards/0/kind"]]]),
     ["two equal guards refused at the boundary", (p: Doc) => Object.assign(p, { guards: [hidden({ kind: "operator_approval" }, "ref"), hidden({ kind: "operator_approval" }, "ref")] }),
       [["DD_FIELD_TYPE", "/packets/0/guards/0/ref"], ["DD_FIELD_TYPE", "/packets/0/guards/1/ref"]]],
     ["two equal guards with a symbol key", (p: Doc) => Object.assign(p, { guards: [{ ...G_OP, [Symbol("s")]: 1 }, { ...G_OP, [Symbol("s")]: 1 }] }),
