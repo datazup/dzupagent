@@ -24,7 +24,7 @@ import type { CompilerOptions } from "./types.js";
 
 export type { DeliveryProfileCompiler } from "./delivery-profile-types.js";
 type Copy = Record<string, unknown>;
-type Shape = null | { entry: Shape } | { fields: Fields; nested: Readonly<Record<string, Shape>> };
+type Shape = null | { entry: Shape } | { fields: Fields; nested: Readonly<Record<string, Shape>>; kinds?: Readonly<Record<string, Fields>> };
 interface Finding { code: DeliveryDiagnosticCode; path: string; message: string }
 interface Findings { list: Finding[]; add(code: DeliveryDiagnosticCode, path: string, message: string): void }
 /** What the packet checks leave for the checks that need every packet: guard targets and the roles to resolve. */
@@ -59,13 +59,14 @@ const ROOT_SHAPE = OBJECT(FIELDS.root, {
   repositories: LIST(OBJECT(FIELDS.repository)),
   packets: LIST(OBJECT(FIELDS.packet, {
     paths: LIST(VALUE), dependsOn: LIST(VALUE), checks: LIST(VALUE), evidence: LIST(OBJECT(FIELDS.evidence)),
-    guards: LIST(OBJECT(FIELDS.guard)), retry: OBJECT(FIELDS.retry, { on: LIST(VALUE) }),
+    guards: LIST({ fields: FIELDS.guard, nested: {}, kinds: GUARD_KINDS }), retry: OBJECT(FIELDS.retry, { on: LIST(VALUE) }),
     admission: OBJECT(FIELDS.admission), review: OBJECT(FIELDS.review),
   })),
 });
 const REFUSED = Symbol("refused"); // reported at the boundary as DD_FIELD_TYPE; the checks after it skip it
 const OPAQUE = Symbol("opaque"); // an unknown field, or an object or function where no object or list belongs
 const FAILED = Symbol("failed");
+const FLAWED = new WeakSet<object>(); // copies whose own look produced a boundary finding (a guard of them is not compared)
 const INDEX = /^(?:0|[1-9][0-9]*)$/;
 /** One look into the input, which a Proxy trap can make throw. */
 function attempt<T>(look: () => T): T | typeof FAILED {
@@ -80,13 +81,18 @@ function copyValue(value: unknown, shape: Shape, path: string, findings: Finding
   if (list !== ("entry" in shape)) return OPAQUE;
   const keys = attempt(() => Reflect.ownKeys(value));
   if (keys === FAILED) return refuse(findings, path, "cannot be inspected");
+  const start = findings.list.length;
   if (keys.some((key) => typeof key === "symbol")) findings.add("DD_FIELD_TYPE", path, "a symbol key is not plain data");
   if ("entry" in shape) return copyList(value, keys, shape.entry, path, findings);
   const copy = Object.create(null) as Copy;
+  // A guard: its kind first (a value like any other), then only the fields of that kind; without a known kind, no other.
+  if (shape.kinds !== undefined && keys.includes("kind")) copy.kind = copyProperty(value, "kind", VALUE, pointer(path, "kind"), findings);
+  const fields = shape.kinds !== undefined && typeof copy.kind === "string" && has(shape.kinds, copy.kind) ? shape.kinds[copy.kind] ?? shape.fields : shape.fields;
   for (const key of keys) {
-    if (typeof key === "symbol") continue;
-    copy[key] = has(shape.fields, key) ? copyProperty(value, key, shape.nested[key] ?? VALUE, pointer(path, key), findings) : OPAQUE;
+    if (typeof key === "symbol" || has(copy, key)) continue;
+    copy[key] = has(fields, key) ? copyProperty(value, key, shape.nested[key] ?? VALUE, pointer(path, key), findings) : OPAQUE;
   }
+  if (findings.list.length !== start) FLAWED.add(copy);
   return copy;
 }
 
@@ -136,10 +142,7 @@ function realInstant(value: string): boolean {
 // ---- The checks: they see only the private copy; a value refused at the boundary was reported there ----
 function checkFields(value: unknown, path: string, fields: Fields, findings: Findings): value is Copy {
   if (value === REFUSED) return false;
-  if (!isObject(value)) {
-    findings.add("DD_FIELD_TYPE", path, "must be an object");
-    return false;
-  }
+  if (!isObject(value)) { findings.add("DD_FIELD_TYPE", path, "must be an object"); return false; }
   for (const key of Object.keys(value)) {
     if (!has(fields, key)) findings.add("DD_FIELD_UNKNOWN", pointer(path, key), `field ${quote(key)} is not part of ${SCHEMA}`);
   }
@@ -259,7 +262,7 @@ function checkGuards(list: unknown[], path: string, pending: Pending, findings: 
       if (has(guard, "packet") && checkId(guard.packet, pointer(at, "packet"), findings)) pending.targets.push({ packet: guard.packet, path: pointer(at, "packet") });
       if (has(guard, "evidence")) checkString(guard.evidence, pointer(at, "evidence"), findings, (text) => EVIDENCE_KINDS.includes(text), "DD_EVIDENCE_INVALID", `is not an evidence kind: ${EVIDENCE_KINDS.join(", ")}`);
     }
-    if (findings.list.length !== before) return;
+    if (findings.list.length !== before || FLAWED.has(guard)) return; // only guards without any finding, boundary included
     const same = canonical(guardOf(guard));
     if (seen.has(same)) findings.add("DD_LIST_DUPLICATE", at, `guard ${same.slice(0, 80)} repeats`);
     seen.add(same);

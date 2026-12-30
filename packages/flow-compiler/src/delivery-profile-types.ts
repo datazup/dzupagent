@@ -213,8 +213,8 @@ export type DeliveryFieldTable = Readonly<Record<string, boolean>>;
 /**
  * The interfaces above as data, read by the plain-data boundary and the checks
  * of `delivery-profile.ts`; the contract's tables with goal and packets. The
- * boundary copies the fields of every guard kind (`guard`); each kind then has
- * its own table in `DELIVERY_GUARD_KINDS`.
+ * boundary reads a guard's `kind` first (`guard`), then only the fields of that
+ * kind's table in `DELIVERY_GUARD_KINDS`; a field of another kind is not entered.
  */
 export const DELIVERY_PROFILE_FIELDS = {
   root: { schema: true, goal: true, repositories: true, packets: true },
@@ -226,7 +226,7 @@ export const DELIVERY_PROFILE_FIELDS = {
     role: false, guards: false, retry: false, admission: false, review: false,
   },
   evidence: { kind: true, ref: true },
-  guard: { kind: true, at: false, ref: false, packet: false, evidence: false },
+  guard: { kind: true },
   retry: { maxAttempts: true, on: true },
   admission: { path: true, sha256: true },
   review: { role: true, maxRounds: true },

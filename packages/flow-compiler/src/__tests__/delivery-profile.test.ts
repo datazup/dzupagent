@@ -90,6 +90,7 @@ function registry(provider = "codex", resolveRole = true): ProfileRegistry {
   const answer = (role: string): RoleResolution | undefined => {
     calls.push(role);
     if (role === "implementer" || role === "reviewer") return { status: "resolved", provider, model: `${provider}-model` };
+    if (role === "persona") return { status: "resolved", provider, persona: "careful" }; // worker.dispatch has no persona
     if (role === "held") return { status: "held", reason: "paused" };
     if (role === "boom") throw new Error("registry down");
     if (role === "later") return Promise.resolve({ status: "resolved", provider }) as unknown as RoleResolution;
@@ -105,15 +106,9 @@ const pairs = (input: unknown, profileRegistry?: ProfileRegistry): Pair[] =>
   run(input, profileRegistry).diagnostics.map((d): Pair => [d.code, d.path]);
 const sorted = (list: Pair[]) => [...list].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 
-function base(packet: Doc = {}): Doc {
-  return {
-    schema: "datazup/delivery-profile/v1", goal: { id: "g" }, repositories: [{ id: "r" }],
-    packets: [
-      { id: "A", owner: "o", repository: "r", paths: ["a.txt"], state: "planned", ...packet },
-      { id: "B", owner: "o", repository: "r", paths: ["b.txt"], state: "landed", evidence: [{ kind: "commit", ref: "1".repeat(40) }] },
-    ],
-  };
-}
+const base = (packet: Doc = {}): Doc => ({ schema: "datazup/delivery-profile/v1", goal: { id: "g" }, repositories: [{ id: "r" }], packets: [
+  { id: "A", owner: "o", repository: "r", paths: ["a.txt"], state: "planned", ...packet },
+  { id: "B", owner: "o", repository: "r", paths: ["b.txt"], state: "landed", evidence: [{ kind: "commit", ref: "1".repeat(40) }] }] });
 const G_NB = { kind: "not_before", at: "2027-01-02T03:04:05Z" };
 const G_OP = { kind: "operator_approval", ref: "op-1" };
 const G_PE = { kind: "packet_evidence", packet: "P1", evidence: "commit" };
@@ -132,28 +127,20 @@ function rich(): Doc {
 const UNORDERED = new Set(["repositories", "packets", "paths", "dependsOn", "evidence", "guards"]);
 /** Every key in reverse order and every unordered list reversed; `checks` and `on` keep their order. */
 function reordered(value: unknown, key = ""): unknown {
-  if (Array.isArray(value)) {
-    const list = value.map((entry) => reordered(entry));
-    return UNORDERED.has(key) ? list.reverse() : list;
-  }
+  if (Array.isArray(value)) return UNORDERED.has(key) ? value.map((entry) => reordered(entry)).reverse() : value.map((entry) => reordered(entry));
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).reverse().map(([k, v]) => [k, reordered(v, k)]));
 }
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value !== null && typeof value === "object") {
-    const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical((value as Doc)[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
+const canonical = (value: unknown): string => (Array.isArray(value) ? `[${value.map(canonical).join(",")}]`
+  : value !== null && typeof value === "object"
+    ? `{${Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((k) => `${JSON.stringify(k)}:${canonical((value as Doc)[k])}`).join(",")}}`
+    : JSON.stringify(value));
 const digestOf = (value: unknown) => `sha256:${createHash("sha256").update(`${canonical(value)}\n`, "utf8").digest("hex")}`;
 
 describe("compileDelivery: the golden case", () => {
   it("compiles twice to equal results; the definition digest is the contract's", () => {
-    const first = run(asProfile(CHAIN));
-    const second = run(asProfile(CHAIN));
+    const [first, second] = [run(asProfile(CHAIN)), run(asProfile(CHAIN))];
     expect(first).toEqual(second);
     if (!first.ok) throw new Error(JSON.stringify(first.diagnostics));
     expect(first.definitionDigest).toBe(GOLDEN);
@@ -336,6 +323,7 @@ describe("compileDelivery: the typed fields", () => {
 describe("compileDelivery: inputs that try to run code", () => {
   const hooks: string[] = [];
   const hook = (name: string) => () => { hooks.push(name); return "x"; };
+  const hidden = (guard: Doc, key: string): Doc => Object.defineProperty(guard, key, { value: "op-1", enumerable: false });
 
   it.each([
     ["a getter", (p: Doc) => Object.defineProperty(p, "title", { get: hook("get"), enumerable: true }), [["DD_FIELD_TYPE", "/packets/0/title"]]],
@@ -356,6 +344,14 @@ describe("compileDelivery: inputs that try to run code", () => {
     ["a huge sparse list", (p: Doc) => Object.assign(p, { dependsOn: new Array(2 ** 32 - 1) }), [["DD_FIELD_TYPE", "/packets/0/dependsOn"]]],
     ["a self reference", (p: Doc) => Object.assign(p, { self: p, paths: [p] }), [["DD_FIELD_TYPE", "/packets/0/paths/0"], ["DD_FIELD_UNKNOWN", "/packets/0/self"]]],
     ["a symbol key", (p: Doc) => Object.assign(p, { [Symbol("x")]: 1 }), [["DD_FIELD_TYPE", "/packets/0"]]],
+    // A guard's kind is read first, then only the fields of that kind; a guard with a boundary finding is not compared.
+    ["a non-enumerable field of another guard kind", (p: Doc) => Object.assign(p, { guards: [hidden({ ...G_NB }, "ref")] }), [["DD_FIELD_UNKNOWN", "/packets/0/guards/0/ref"]]],
+    ...([["weather", "DP_CAPABILITY_UNSUPPORTED"], [1, "DD_FIELD_TYPE"], [undefined, "DD_FIELD_REQUIRED"]] as const).map(([kind, code]) => [`a non-enumerable at beside the guard kind ${String(kind)}`,
+      (p: Doc) => Object.assign(p, { guards: [hidden(kind === undefined ? {} : { kind }, "at")] }), [[code, "/packets/0/guards/0/kind"]]]),
+    ["two equal guards refused at the boundary", (p: Doc) => Object.assign(p, { guards: [hidden({ kind: "operator_approval" }, "ref"), hidden({ kind: "operator_approval" }, "ref")] }),
+      [["DD_FIELD_TYPE", "/packets/0/guards/0/ref"], ["DD_FIELD_TYPE", "/packets/0/guards/1/ref"]]],
+    ["two equal guards with a symbol key", (p: Doc) => Object.assign(p, { guards: [{ ...G_OP, [Symbol("s")]: 1 }, { ...G_OP, [Symbol("s")]: 1 }] }),
+      [["DD_FIELD_TYPE", "/packets/0/guards/0"], ["DD_FIELD_TYPE", "/packets/0/guards/1"]]],
   ] as [string, (p: Doc) => unknown, Pair[]][])("%s: refused without running it", (_name, change, expected) => {
     hooks.length = 0;
     const doc = base();
@@ -376,6 +372,15 @@ describe("compileDelivery: inputs that try to run code", () => {
     expect(pairs({ ...doc, packets: [spy(packets[0] as Doc, "ownKeys"), packets[1]] })).toEqual([["DD_FIELD_TYPE", "/packets/0"]]);
     expect(pairs({ ...doc, packets: [spy(packets[0] as Doc, "getOwnPropertyDescriptor"), packets[1]] })).toEqual(
       ["id", "owner", "paths", "repository", "review", "state"].map((k): Pair => ["DD_FIELD_TYPE", `/packets/0/${k}`]));
+  });
+
+  it("reads the descriptor of a guard's kind once and of no field outside that kind", () => {
+    const counted = (guard: Doc, reads: Record<string, number>) => new Proxy(guard, {
+      getOwnPropertyDescriptor: (t, k) => { reads[String(k)] = (reads[String(k)] ?? 0) + 1; return Reflect.getOwnPropertyDescriptor(t, k); } });
+    const [known, unknown]: [Record<string, number>, Record<string, number>] = [{}, {}];
+    expect(pairs(base({ guards: [counted({ ...G_NB, ref: "op-1" }, known), counted({ kind: "weather", at: "x", ref: "y" }, unknown)] }))).toEqual(
+      [["DD_FIELD_UNKNOWN", "/packets/0/guards/0/ref"], ["DP_CAPABILITY_UNSUPPORTED", "/packets/0/guards/1/kind"]]);
+    expect([known, unknown]).toEqual([{ kind: 1, at: 1 }, { kind: 1 }]);
   });
 
   it("refuses inherited required fields and an inherited schema", () => {
@@ -430,7 +435,7 @@ describe("compileDelivery: roles", () => {
     expect(run(doc(where, "reviewer")).ok).toBe(true);
   });
 
-  it.each(sides.flatMap((where) => ["held", "unknown-role", "boom", "later", "rejects"].map((role) => [where, role] as const)))(
+  it.each(sides.flatMap((where) => ["held", "unknown-role", "boom", "later", "rejects", "persona"].map((role) => [where, role] as const)))(
     "%s: %s is refused", (where, role) => {
       const result = run(doc(where, role));
       expect(result.diagnostics.map((d) => [d.code, d.path])).toEqual([["DP_REFERENCE_UNRESOLVED", at[where]]]);
