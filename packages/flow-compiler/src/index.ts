@@ -38,6 +38,7 @@ import type {
 } from "./compile-orchestrator.js";
 import { analyzeStrictReferenceMigrationSources } from "./strict-reference-migration.js";
 import { validateCompilerPrimitiveRegistry } from "./primitive-registry-admission.js";
+import { compileDeliveryProfile, type DeliveryProfileCompiler } from "./delivery-profile.js";
 
 import type {
   CompilerOptions,
@@ -316,11 +317,8 @@ export {
 // Compiler factory (thin façade)
 // ---------------------------------------------------------------------------
 //
-// The four-stage compile orchestration lives in `./compile-orchestrator.ts`.
-// This factory only validates construction-time invariants, builds the `emit`
-// callback, and delegates to the orchestrator's `runCompile` family with an
-// explicit dependency object. Keep this barrel thin — orchestration logic and
-// its private helpers belong in the orchestrator module, not here.
+// Orchestration lives in `./compile-orchestrator.ts`; this factory checks
+// construction-time invariants, builds `emit` and delegates. Keep it thin.
 
 const NOOP_EMIT: (_e: FlowCompileEvent) => void = () => {
   /* no-op; forwardInnerEvents is off or no bus provided */
@@ -347,7 +345,7 @@ const NOOP_EMIT: (_e: FlowCompileEvent) => void = () => {
  * @throws {Error} if `opts.forwardInnerEvents === true` and `opts.eventBus`
  *   is not supplied. Construct-time throw, never at compile time.
  */
-export function createFlowCompiler(opts: CompilerOptions): FlowCompiler {
+export function createFlowCompiler(opts: CompilerOptions): FlowCompiler & DeliveryProfileCompiler {
   if (opts.forwardInnerEvents === true && opts.eventBus === undefined) {
     throw new Error(
       "flow-compiler: forwardInnerEvents=true requires an eventBus — " +
@@ -407,6 +405,7 @@ export function createFlowCompiler(opts: CompilerOptions): FlowCompiler {
         compileStrict: (source) =>
           compileMigrationSource(strictDeps, source),
       }),
+    compileDelivery: (input) => compileDeliveryProfile(input, opts),
   };
 }
 
