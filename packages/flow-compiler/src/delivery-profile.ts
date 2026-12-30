@@ -293,7 +293,7 @@ function checkTypedFields(packet: Copy, path: string, pending: Pending, findings
     if (has(review, "maxRounds")) checkCount(review.maxRounds, pointer(reviewPath, "maxRounds"), findings, 3);
     if (has(review, "role") && checkId(review.role, pointer(reviewPath, "role"), findings)) {
       if (review.role === role) findings.add("DP_REVIEW_ROLE_SAME", pointer(reviewPath, "role"), `the review role ${quote(role)} is the packet's own role`);
-      else ask(review.role, pointer(reviewPath, "role"));
+      ask(review.role, pointer(reviewPath, "role")); // also when the same: an unresolved role is reported at every path naming it
     }
   }
 }

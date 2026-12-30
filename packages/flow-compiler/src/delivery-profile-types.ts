@@ -184,13 +184,13 @@ export interface DeliveryProfileSuccess {
   companion: DeliveryCompanion;
   /** Same rule as `definitionDigest`, over `companion`. */
   companionDigest: string;
-  /** Sorted by path, code, severity; no error. */
+  /** Sorted by path, code, message; no error. */
   diagnostics: DeliveryProfileDiagnostic[];
 }
 
 export interface DeliveryProfileFailure {
   ok: false;
-  /** Sorted by path, code, severity; at least one error. */
+  /** Sorted by path, code, message; at least one error. */
   diagnostics: DeliveryProfileDiagnostic[];
 }
 
@@ -202,7 +202,10 @@ export interface DeliveryProfileCompiler {
    * Check one `datazup/delivery-profile/v1` document. Synchronous, reads the
    * input once through a plain-data boundary, never runs code of the input and
    * never throws. Each distinct role is asked once through the compiler's
-   * `profileRegistry.resolveRole`; no answer reaches the output.
+   * `profileRegistry.resolveRole`. A resolved answer (provider, model) never
+   * reaches the output; the message of an unresolved role carries the
+   * resolver's message, which may hold the registry's own text: do not store
+   * or show it as data.
    */
   compileDelivery(input: unknown): DeliveryProfileResult;
 }

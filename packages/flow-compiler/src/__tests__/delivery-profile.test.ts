@@ -11,8 +11,7 @@ import { describe, expect, it } from "vitest";
 import { createFlowCompiler } from "../index.js";
 import type { ProfileRegistry, RoleResolution } from "../profile-registry.js";
 
-type Doc = Record<string, unknown>;
-type Pair = [string, string];
+type Doc = Record<string, unknown>; type Pair = [string, string];
 
 const CHAIN: Doc = JSON.parse(String.raw`{"schema":"datazup/delivery-definition/v1","id":"golden-chain","title":"Golden case: P1 landed, then P2, then P3, with a fork and a join","repositories":[{"id":"scripts"},{"id":"docs"}],"steps":[{"id":"P1","title":"Contract and golden case","owner":"owner-a","repository":"scripts","paths":["workspace/example/contract.mjs","workspace/example/contract.test.mjs"],"state":"landed","evidence":[{"kind":"commit","ref":"1111111111111111111111111111111111111111"},{"kind":"review","ref":"evidence/p1/review.md"}],"profile":"impl_opus","checks":["node --test workspace/example/contract.test.mjs"]},{"id":"P2","title":"Authoring on the contract","owner":"owner-a","repository":"scripts","paths":["workspace/example/author.mjs","workspace/example/author.test.mjs"],"dependsOn":["P1"],"state":"planned","profile":"impl_opus","checks":["node --test workspace/example/author.test.mjs"]},{"id":"P3","title":"Preparation on the authoring step","owner":"owner-a","repository":"scripts","paths":["workspace/example/prepare.mjs","workspace/example/prepare.test.mjs"],"dependsOn":["P2"],"state":"planned","profile":"impl_opus","checks":["node --test workspace/example/prepare.test.mjs"]},{"id":"F1","title":"Fork: an adapter beside P3 on the same input","owner":"owner-b","repository":"scripts","paths":["workspace/example/adapter.mjs","workspace/example/adapter.test.mjs"],"dependsOn":["P2"],"state":"planned","profile":"impl_astra63","checks":["node --test workspace/example/adapter.test.mjs"]},{"id":"J1","title":"Join: integration after P3 and F1","owner":"owner-a","repository":"docs","paths":["planning/example/RESULT.md"],"dependsOn":["P3","F1"],"state":"planned","profile":"impl_opus","checks":["node --test workspace/example/prepare.test.mjs","node --test workspace/example/adapter.test.mjs"]}]}`);
 const INVALID: { n: string; i: unknown; e: Pair[] }[] = JSON.parse(String.raw`[
@@ -109,9 +108,7 @@ const sorted = (list: Pair[]) => [...list].sort((a, b) => (a[1] < b[1] ? -1 : a[
 const base = (packet: Doc = {}): Doc => ({ schema: "datazup/delivery-profile/v1", goal: { id: "g" }, repositories: [{ id: "r" }], packets: [
   { id: "A", owner: "o", repository: "r", paths: ["a.txt"], state: "planned", ...packet },
   { id: "B", owner: "o", repository: "r", paths: ["b.txt"], state: "landed", evidence: [{ kind: "commit", ref: "1".repeat(40) }] }] });
-const G_NB = { kind: "not_before", at: "2027-01-02T03:04:05Z" };
-const G_OP = { kind: "operator_approval", ref: "op-1" };
-const G_PE = { kind: "packet_evidence", packet: "P1", evidence: "commit" };
+const [G_NB, G_OP, G_PE] = [{ kind: "not_before", at: "2027-01-02T03:04:05Z" }, { kind: "operator_approval", ref: "op-1" }, { kind: "packet_evidence", packet: "P1", evidence: "commit" }] as const;
 
 /** The golden case as a profile with every typed field on P2 and J1. */
 function rich(): Doc {
@@ -352,6 +349,8 @@ describe("compileDelivery: inputs that try to run code", () => {
       [["DD_FIELD_TYPE", "/packets/0/guards/0/ref"], ["DD_FIELD_TYPE", "/packets/0/guards/1/ref"]]],
     ["two equal guards with a symbol key", (p: Doc) => Object.assign(p, { guards: [{ ...G_OP, [Symbol("s")]: 1 }, { ...G_OP, [Symbol("s")]: 1 }] }),
       [["DD_FIELD_TYPE", "/packets/0/guards/0"], ["DD_FIELD_TYPE", "/packets/0/guards/1"]]],
+    ["a guard of an unknown kind with a symbol key: the two findings only", (p: Doc) => Object.assign(p, { guards: [{ kind: "weather", at: "x", [Symbol("s")]: 1 }] }),
+      [["DD_FIELD_TYPE", "/packets/0/guards/0"], ["DP_CAPABILITY_UNSUPPORTED", "/packets/0/guards/0/kind"]]],
   ] as [string, (p: Doc) => unknown, Pair[]][])("%s: refused without running it", (_name, change, expected) => {
     hooks.length = 0;
     const doc = base();
@@ -430,33 +429,37 @@ describe("compileDelivery: roles", () => {
   const at = { role: "/packets/0/role", review: "/packets/0/review/role" } as const;
   const doc = (where: keyof typeof at, role: string) => base(where === "role" ? { role } : { review: { role, maxRounds: 1 } });
   const sides = ["role", "review"] as const;
-
-  it.each(sides)("%s: a resolved role compiles", (where) => {
-    expect(run(doc(where, "reviewer")).ok).toBe(true);
-  });
-
+  it.each(sides)("%s: a resolved role compiles", (where) => expect(run(doc(where, "reviewer")).ok).toBe(true));
   it.each(sides.flatMap((where) => ["held", "unknown-role", "boom", "later", "rejects", "persona"].map((role) => [where, role] as const)))(
     "%s: %s is refused", (where, role) => {
       const result = run(doc(where, role));
       expect(result.diagnostics.map((d) => [d.code, d.path])).toEqual([["DP_REFERENCE_UNRESOLVED", at[where]]]);
       expect(result.diagnostics[0]?.message).toContain(role);
     });
-
   it.each(sides)("%s: refused without resolveRole or without a registry", (where) => {
     expect(pairs(doc(where, "reviewer"), registry("codex", false))).toEqual([["DP_REFERENCE_UNRESOLVED", at[where]]]);
     expect(createFlowCompiler({ toolResolver }).compileDelivery(doc(where, "reviewer")).diagnostics.map((d) => d.code)).toEqual(["DP_REFERENCE_UNRESOLVED"]);
   });
-
   it("reports an unknown role at every path that names it, also beside other findings", () => {
     const d = base({ role: "unknown-role", state: "running" });
     Object.assign((d.packets as Doc[])[1] as Doc, { review: { role: "unknown-role", maxRounds: 1 } });
     expect(pairs(d)).toEqual([["DP_REFERENCE_UNRESOLVED", at.role], ["DD_STATE_INVALID", "/packets/0/state"], ["DP_REFERENCE_UNRESOLVED", "/packets/1/review/role"]]);
   });
-
-  it("needs no registry for a document without roles", () => {
-    expect(createFlowCompiler({ toolResolver }).compileDelivery(asProfile(CHAIN)).ok).toBe(true);
+  it("needs no registry for a document without roles", () => expect(createFlowCompiler({ toolResolver }).compileDelivery(asProfile(CHAIN)).ok).toBe(true));
+  // The input of review round 2, R5: the packet's role and its review role are one value.
+  const twin = (role: string): Doc => ({ ...base(), packets: [{ id: "A", owner: "o", repository: "r", paths: ["a.txt"], state: "planned", role, review: { role, maxRounds: 1 } }] });
+  it("reports an unresolved role that is also the review role at both paths, beside DP_REVIEW_ROLE_SAME, and asks it once", () => {
+    const both: Pair[] = [["DP_REFERENCE_UNRESOLVED", at.review], ["DP_REVIEW_ROLE_SAME", at.review], ["DP_REFERENCE_UNRESOLVED", at.role]];
+    expect([pairs(twin("unknown"), registry("codex", false)), createFlowCompiler({ toolResolver }).compileDelivery(twin("unknown")).diagnostics.map((d) => [d.code, d.path])]).toEqual([both, both]);
+    calls.length = 0;
+    expect([pairs(twin("unknown")), calls]).toEqual([both, ["unknown"]]);
+    calls.length = 0;
+    expect([pairs(twin("reviewer")), calls]).toEqual([[["DP_REVIEW_ROLE_SAME", at.review]], ["reviewer"]]);
   });
-
+  it("gives two equal invalid ids DD_ID_INVALID at both paths, not DP_REVIEW_ROLE_SAME, and asks nothing", () => {
+    calls.length = 0;
+    expect([pairs(twin("a b")), calls]).toEqual([[["DD_ID_INVALID", at.review], ["DD_ID_INVALID", at.role]], []]);
+  });
   it("asks each distinct role once per compile, in order, and only for a valid document shape", () => {
     const d = rich();
     Object.assign((d.packets as Doc[])[0] as Doc, { role: "reviewer", review: { role: "implementer", maxRounds: 1 } });
@@ -468,10 +471,8 @@ describe("compileDelivery: roles", () => {
     run({ ...d, schema: "datazup/delivery-profile/v9" });
     expect(calls).toEqual([]);
   });
-
   it("gives byte-equal results for registries that answer with different providers", () => {
-    const a = run(rich(), registry("codex"));
-    const b = run(rich(), registry("claude"));
+    const [a, b] = [run(rich(), registry("codex")), run(rich(), registry("claude"))];
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
     expect(JSON.stringify(a)).not.toMatch(/codex|claude/);
   });
