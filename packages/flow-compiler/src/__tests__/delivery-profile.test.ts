@@ -402,6 +402,13 @@ describe("compileDelivery: inputs that try to run code", () => {
     expect(many.ok && many.definition.steps[0]?.paths.length).toBe(100_000);
   });
 
+  it("lists all of 200,000 boundary findings, as the contract does (no spread of an unbounded list)", () => {
+    const paths: unknown[] = [];
+    for (let i = 0; i < 200_000; i += 1) Object.defineProperty(paths, i, { value: `a${i}`, enumerable: false, configurable: true });
+    const list = run(base({ paths })).diagnostics;
+    expect([list.length, list.every((d) => d.code === "DD_FIELD_TYPE"), list[0]?.path]).toEqual([200_000, true, "/packets/0/paths/0"]);
+  });
+
   it("returns new data: a change of the input after the compile changes nothing", () => {
     const doc = rich();
     const result = run(doc);

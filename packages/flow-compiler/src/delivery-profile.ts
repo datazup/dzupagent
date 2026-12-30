@@ -267,7 +267,7 @@ function checkGuards(list: unknown[], path: string, pending: Pending, findings: 
 }
 
 function checkTypedFields(packet: Copy, path: string, pending: Pending, findings: Findings): void {
-  const ask = (role: string, at: string): void => { pending.roles.set(role, [...(pending.roles.get(role) ?? []), at]); };
+  const ask = (role: string, at: string): void => { const paths = pending.roles.get(role); if (paths) paths.push(at); else pending.roles.set(role, [at]); };
   const role = has(packet, "role") && checkId(packet.role, pointer(path, "role"), findings) ? packet.role : null;
   if (role !== null) ask(role, pointer(path, "role"));
   if (has(packet, "guards") && checkList(packet.guards, pointer(path, "guards"), findings, false)) checkGuards(packet.guards, pointer(path, "guards"), pending, findings);
@@ -460,11 +460,12 @@ const failure = (findings: Finding[]): DeliveryProfileResult => ({ ok: false, di
   .map((finding): DeliveryProfileDiagnostic => ({ severity: "error", ...finding })) });
 
 function compile(input: unknown, opts: CompilerOptions): DeliveryProfileResult {
-  const [findings, boundary] = [createFindings(), createFindings()];
-  const copy = copyValue(input, ROOT_SHAPE, "", boundary);
+  // One list from the boundary on, never merged by a spread (an unbounded spread throws); the schema has its own list,
+  // so a schema stop reports no boundary finding.
+  const [findings, schema] = [createFindings(), createFindings()];
+  const copy = copyValue(input, ROOT_SHAPE, "", findings);
   if (!isObject(copy)) return failure([{ code: "DD_INPUT_NOT_OBJECT", path: "", message: "a delivery profile is a JSON object" }]);
-  if (!checkSchema(copy, findings)) return failure(findings.list);
-  findings.list.push(...boundary.list);
+  if (!checkSchema(copy, schema)) return failure(schema.list);
   const pending: Pending = { targets: [], roles: new Map() };
   checkFields(copy, "", FIELDS.root, findings);
   if (has(copy, "goal") && checkFields(copy.goal, "/goal", FIELDS.goal, findings)) {
