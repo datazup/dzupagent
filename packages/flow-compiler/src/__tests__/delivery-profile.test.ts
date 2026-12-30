@@ -227,6 +227,8 @@ describe("compileDelivery: every case of the contract's invalid fixtures, as a p
     const list = run(base({ paths: ["../x", "a b/../c"], dependsOn: ["Z"], state: "running", role: 1 })).diagnostics;
     expect(list.map((d) => [d.code, d.path])).toEqual(sorted(list.map((d): Pair => [d.code, d.path])));
     expect(list).toHaveLength(5);
+    const cycle = base({ dependsOn: Object.assign(["A"], { [Symbol("s")]: 1 }) });
+    expect(pairs(cycle)).toEqual([["DD_CYCLE", "/packets/0/dependsOn"], ["DD_FIELD_TYPE", "/packets/0/dependsOn"]]);
   });
 });
 
@@ -236,7 +238,7 @@ const FIELD_CASES: [string, Doc, Pair[]][] = [
   ["role breaks the id rule", { role: "a b" }, [["DD_ID_INVALID", "/role"]]],
   ["guards valid, every kind", { guards: [{ ...G_PE, packet: "B" }, G_OP, G_NB] }, []],
   ["guards empty", { guards: [] }, []],
-  ["guard on a leap day", { guards: [{ kind: "not_before", at: "2028-02-29T23:59:59Z" }] }, []],
+  ["guards on leap days", { guards: [{ kind: "not_before", at: "2028-02-29T23:59:59Z" }, { kind: "not_before", at: "2000-02-29T00:00:00Z" }] }, []],
   ["guards wrong type", { guards: "soon" }, [["DD_FIELD_TYPE", "/guards"]]],
   ["guard not an object", { guards: [5] }, [["DD_FIELD_TYPE", "/guards/0"]]],
   ["guard of an unknown kind", { guards: [{ kind: "weather", at: "x" }] }, [["DP_CAPABILITY_UNSUPPORTED", "/guards/0/kind"]]],
@@ -248,13 +250,29 @@ const FIELD_CASES: [string, Doc, Pair[]][] = [
   ["not_before at wrong type", { guards: [{ kind: "not_before", at: 5 }] }, [["DD_FIELD_TYPE", "/guards/0/at"]]],
   ...["2027-02-30T00:00:00Z", "2027-02-29T00:00:00Z", "2027-13-01T00:00:00Z", "2027-01-01T24:00:00Z", "2027-01-01T23:60:00Z",
     "2027-01-01T23:59:60Z", "2027-01-01T10:00:00+01:00", "2027-01-01T10:00:00.5Z", "2027-01-01 10:00:00Z", "2027-1-01T10:00:00Z",
-    "0000-01-01T00:00:00Z", "2027-04-31T00:00:00Z", "2027-01-00T00:00:00Z", "2027-01-01T10:00:00z"].map(
+    "0000-01-01T00:00:00Z", "2027-04-31T00:00:00Z", "2027-01-00T00:00:00Z", "2027-01-01T10:00:00z", "1900-02-29T00:00:00Z"].map(
     (at): [string, Doc, Pair[]] => [`not_before ${at}`, { guards: [{ kind: "not_before", at }] }, [["DP_VALUE_INVALID", "/guards/0/at"]]]),
   ["operator_approval ref breaks the id rule", { guards: [{ kind: "operator_approval", ref: "a b" }] }, [["DD_ID_INVALID", "/guards/0/ref"]]],
   ["packet_evidence to a missing packet", { guards: [{ ...G_PE, packet: "Z" }] }, [["DP_REFERENCE_UNRESOLVED", "/guards/0/packet"]]],
   ["packet_evidence of an unknown kind", { guards: [{ ...G_PE, packet: "B", evidence: "screenshot" }] }, [["DD_EVIDENCE_INVALID", "/guards/0/evidence"]]],
   ["packet_evidence without evidence", { guards: [{ kind: "packet_evidence", packet: "B" }] }, [["DD_FIELD_REQUIRED", "/guards/0/evidence"]]],
   ["two equal guards", { guards: [G_OP, { ref: "op-1", kind: "operator_approval" }] }, [["DD_LIST_DUPLICATE", "/guards/1"]]],
+  ["two equal invalid guards", { guards: [{ kind: "not_before", at: "x" }, { kind: "not_before", at: "x" }] }, [["DP_VALUE_INVALID", "/guards/0/at"], ["DP_VALUE_INVALID", "/guards/1/at"]]],
+  ["operator_approval without ref", { guards: [{ kind: "operator_approval" }] }, [["DD_FIELD_REQUIRED", "/guards/0/ref"]]],
+  ["packet_evidence packet breaks the id rule", { guards: [{ ...G_PE, packet: "a b" }] }, [["DD_ID_INVALID", "/guards/0/packet"]]],
+  ["retry without maxAttempts", { retry: { on: ["transient"] } }, [["DD_FIELD_REQUIRED", "/retry/maxAttempts"]]],
+  ["review without maxRounds", { review: { role: "reviewer" } }, [["DD_FIELD_REQUIRED", "/review/maxRounds"]]],
+  // The contract's rules that its invalid fixtures leave out (its own tests have them).
+  ...[["/a", "leading slash"], ["a/", "trailing slash"], ["a\\b", "backslash"], ["a//b", "empty segment"], ["./a", "dot segment"], ["", "empty"], ["a".repeat(513), "513 long"]].map(
+    ([p, why]): [string, Doc, Pair[]] => [`path: ${why}`, { paths: [p] }, [["DD_PATH_INVALID", "/paths/0"]]]),
+  ["values at their limits", { paths: ["a".repeat(512)], owner: "o".repeat(128), title: "t".repeat(200), checks: ["c".repeat(1000)] }, []],
+  ["values beyond their limits", { owner: "o".repeat(129), title: "t".repeat(201), checks: ["c".repeat(1001)] },
+    [["DD_TEXT_INVALID", "/checks/0"], ["DD_ID_INVALID", "/owner"], ["DD_TEXT_INVALID", "/title"]]],
+  ["owner, profile and a dependency break the id rule", { owner: "a b", profile: "a b", dependsOn: ["a b"] },
+    [["DD_ID_INVALID", "/dependsOn/0"], ["DD_ID_INVALID", "/owner"], ["DD_ID_INVALID", "/profile"]]],
+  ["paths empty", { paths: [] }, [["DD_FIELD_TYPE", "/paths"]]],
+  ["commit evidence in uppercase hex", { state: "landed", evidence: [{ kind: "commit", ref: "A".repeat(40) }] }, [["DD_LANDED_EVIDENCE_MISSING", "/evidence"], ["DD_EVIDENCE_INVALID", "/evidence/0/ref"]]],
+  ["evidence ref wrong type", { state: "landed", evidence: [{ kind: "commit", ref: 5 }] }, [["DD_LANDED_EVIDENCE_MISSING", "/evidence"], ["DD_FIELD_TYPE", "/evidence/0/ref"]]],
   ["retry valid", { retry: { maxAttempts: 4, on: ["transient"] } }, []],
   ["retry wrong type", { retry: 3 }, [["DD_FIELD_TYPE", "/retry"]]],
   ...[0, 5, 1.5, -1].map((maxAttempts): [string, Doc, Pair[]] =>
@@ -295,6 +313,7 @@ describe("compileDelivery: the typed fields", () => {
   it("refuses an unknown root, goal or packet field and a definition or a flow document", () => {
     expect(pairs({ ...base(), id: "x", goal: { id: "g", owner: "o" } })).toEqual([["DD_FIELD_UNKNOWN", "/goal/owner"], ["DD_FIELD_UNKNOWN", "/id"]]);
     expect(pairs({ ...base(), goal: undefined })).toEqual([["DD_FIELD_TYPE", "/goal"]]);
+    expect(pairs({ ...base(), goal: { id: "a b" }, repositories: [] })).toEqual([["DD_ID_INVALID", "/goal/id"], ["DD_FIELD_TYPE", "/repositories"]]);
     expect(pairs(CHAIN)).toEqual([["DP_SCHEMA_UNKNOWN", "/schema"]]);
     const flowDocument = { dsl: "dzupflow/v1", id: "f", version: 1, root: { type: "sequence", id: "root", nodes: [] } };
     expect(pairs(flowDocument)).toEqual([["DP_SCHEMA_UNKNOWN", "/schema"]]);
@@ -303,6 +322,14 @@ describe("compileDelivery: the typed fields", () => {
   it("stops at an incompatible schema and reports nothing else", () => {
     expect(pairs({ ...base({ role: 7 }), schema: "datazup/delivery-profile/v2", extra: true })).toEqual([["DP_SCHEMA_INCOMPATIBLE", "/schema"]]);
     expect(pairs({ ...base(), schema: "datazup/delivery-profile/v01" })).toEqual([["DP_SCHEMA_UNKNOWN", "/schema"]]);
+    expect(pairs({ ...base(), schema: "datazup/delivery-profile/v2", [Symbol("s")]: 1 })).toEqual([["DP_SCHEMA_INCOMPATIBLE", "/schema"]]);
+  });
+
+  it("fills the contract's defaults and leaves an empty guard list out of the companion", () => {
+    const result = run(base({ guards: [] }));
+    if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+    expect(result.definition.steps[0]).toMatchObject({ dependsOn: [], evidence: [], checks: [] });
+    expect(result.companion.steps).toEqual([]);
   });
 });
 
@@ -320,6 +347,10 @@ describe("compileDelivery: inputs that try to run code", () => {
     ["a function as a value", (p: Doc) => Object.assign(p, { title: hook("call") }), [["DD_FIELD_TYPE", "/packets/0/title"]]],
     ["a valueOf as a list length", (p: Doc) => Object.assign(p, { paths: new Proxy(["a.txt"], {
       getOwnPropertyDescriptor: (t, k) => (k === "length" ? { value: { valueOf: hook("valueOf") }, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }) }), [["DD_FIELD_TYPE", "/packets/0/paths"]]],
+    ["a negative list length", (p: Doc) => Object.assign(p, { paths: new Proxy(["a.txt"], {
+      getOwnPropertyDescriptor: (t, k) => (k === "length" ? { value: -1, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }) }), [["DD_FIELD_TYPE", "/packets/0/paths"]]],
+    ["a length trap that throws", (p: Doc) => Object.assign(p, { paths: new Proxy(["a.txt"], {
+      getOwnPropertyDescriptor: (t, k) => { if (k === "length") throw new Error("trap"); return Reflect.getOwnPropertyDescriptor(t, k); } }) }), [["DD_FIELD_TYPE", "/packets/0/paths"]]],
     ["a list entry that is not an index", (p: Doc) => Object.assign(p.paths as object, { extra: "b.txt" }), [["DD_FIELD_TYPE", "/packets/0/paths/extra"]]],
     ["a sparse list", (p: Doc) => Object.assign(p, { paths: ["a.txt", , "b.txt"] }), [["DD_FIELD_TYPE", "/packets/0/paths"]]],
     ["a huge sparse list", (p: Doc) => Object.assign(p, { dependsOn: new Array(2 ** 32 - 1) }), [["DD_FIELD_TYPE", "/packets/0/dependsOn"]]],
@@ -402,6 +433,12 @@ describe("compileDelivery: roles", () => {
   it.each(sides)("%s: refused without resolveRole or without a registry", (where) => {
     expect(pairs(doc(where, "reviewer"), registry("codex", false))).toEqual([["DP_REFERENCE_UNRESOLVED", at[where]]]);
     expect(createFlowCompiler({ toolResolver }).compileDelivery(doc(where, "reviewer")).diagnostics.map((d) => d.code)).toEqual(["DP_REFERENCE_UNRESOLVED"]);
+  });
+
+  it("reports an unknown role at every path that names it, also beside other findings", () => {
+    const d = base({ role: "unknown-role", state: "running" });
+    Object.assign((d.packets as Doc[])[1] as Doc, { review: { role: "unknown-role", maxRounds: 1 } });
+    expect(pairs(d)).toEqual([["DP_REFERENCE_UNRESOLVED", at.role], ["DD_STATE_INVALID", "/packets/0/state"], ["DP_REFERENCE_UNRESOLVED", "/packets/1/review/role"]]);
   });
 
   it("needs no registry for a document without roles", () => {
