@@ -92,7 +92,7 @@ jobs:
       group: datazup-public-builders
       labels: coolify-cicd-codev
     # Self-hosted runner budget: a healthy strict run takes more than 30 minutes there (run 39234272445).
-    timeout-minutes: 60
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
@@ -203,6 +203,8 @@ jobs:
       # marked `blocking`, so the artifact gates never run against a tree that
       # failed to build.
       - name: Run strict verification without circular imports
+        env:
+          TURBO_CONCURRENCY: '3'
         run: yarn verify:gates
     if: ${{ (github.repository == 'datazup/dzupagent' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request') }}
     defaults:
